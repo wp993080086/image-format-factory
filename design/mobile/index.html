@@ -4,339 +4,49 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>图片格式工厂 · 移动端设计稿</title>
-<style>
-  :root{
-    --brand-gradient:linear-gradient(to top,#30cfd0 0%,#330867 100%);
-    --brand-cyan:#30cfd0; --brand-purple:#330867;
-    --accent-teal:#1fb8b8;
-    --ink-1:#1a1c2e; --ink-2:#4a4d63; --ink-3:#7c8099; --ink-4:#a9adbf;
-    --line:#e7e9f2; --surface-1:#fff; --surface-2:#f6f7fb; --surface-3:#eef0f7; --page-bg:#f2f4f9;
-    --success:#2fae7e; --warning:#e8952f; --danger:#e35f66;
-    --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-    --r-xs:6px; --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
-    --shadow-1:0 1px 3px rgba(51,8,103,.06),0 1px 2px rgba(48,207,208,.05);
-    --shadow-2:0 6px 18px rgba(51,8,103,.10),0 2px 6px rgba(48,207,208,.06);
-    --glow:0 8px 24px rgba(48,207,208,.35);
-    --ease:cubic-bezier(.2,.8,.2,1); --t-fast:120ms; --t-base:220ms;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:var(--font);color:var(--ink-1);background:#e9ecf4;-webkit-font-smoothing:antialiased}
-  .topbar{background:var(--brand-gradient);color:#fff;padding:26px 32px}
-  .topbar h1{font-size:22px;font-weight:700}
-  .topbar p{font-size:13px;opacity:.85;margin-top:6px}
-  .board{padding:32px;display:flex;gap:28px;overflow-x:auto;align-items:flex-start}
-
-  /* 手机外壳 */
-  .phone{width:390px;flex:0 0 390px;background:#fff;border-radius:44px;border:10px solid #1d1f2e;box-shadow:0 24px 60px rgba(20,22,40,.28);overflow:hidden;position:relative}
-  .statusbar{height:34px;background:var(--brand-gradient);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:600}
-  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:110px;height:22px;background:#1d1f2e;border-radius:0 0 16px 16px;z-index:3}
-  .appbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line)}
-  .appbar.brand{background:var(--brand-gradient);color:#fff;border:0}
-  .appbar h2{font-size:16px;font-weight:600;flex:1}
-  .appbar .sub{font-size:12px;opacity:.8;font-weight:400;margin-left:4px}
-  .icon-btn{width:36px;height:36px;border:0;background:transparent;border-radius:var(--r-sm);display:grid;place-items:center;cursor:pointer;transition:background var(--t-base) var(--ease),transform var(--t-fast) var(--ease)}
-  .icon-btn:hover{background:rgba(48,207,208,.12)}
-  .icon-btn:active{transform:scale(.9)}
-  svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-  svg.fill{stroke:none;fill:currentColor}
-  .screen{height:678px;overflow:auto;background:var(--page-bg);padding:16px;scrollbar-width:none}
-  .screen::-webkit-scrollbar{display:none}
-
-  /* 通用组件 */
-  .card{background:var(--surface-1);border-radius:var(--r-md);box-shadow:var(--shadow-1);padding:16px;margin-bottom:14px}
-  .card.tint{background:linear-gradient(135deg,rgba(48,207,208,.12),rgba(51,8,103,.06));border:1px solid rgba(48,207,208,.25)}
-  .section-title{font-size:13px;font-weight:600;color:var(--ink-2);margin:6px 2px 10px}
-  .btn{font-family:var(--font);font-size:14px;font-weight:600;border:0;border-radius:var(--r-sm);padding:13px 18px;width:100%;cursor:pointer;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease),filter var(--t-base) var(--ease)}
-  .btn-primary{background:var(--brand-gradient);color:#fff;box-shadow:var(--glow)}
-  .btn-primary:hover{box-shadow:0 12px 30px rgba(48,207,208,.5)}
-  .btn:active{transform:scale(.97);filter:brightness(.95)}
-  .btn-outline{background:#fff;color:var(--brand-purple);border:1px solid var(--line)}
-  .btn-row{display:flex;gap:10px}
-  .btn-row .btn{flex:1}
-
-  /* 首页 */
-  .import-card{text-align:center;padding:20px 16px}
-  .import-illustration{width:96px;height:96px;margin:4px auto 12px;border-radius:var(--r-lg);background:var(--brand-gradient);display:grid;place-items:center;color:#fff;box-shadow:var(--glow)}
-  .import-illustration svg{width:44px;height:44px;stroke-width:1.5}
-  .import-card h3{font-size:16px;font-weight:600}
-  .import-card p{font-size:12px;color:var(--ink-3);margin:4px 0 14px}
-  .feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .feature{background:#fff;border-radius:var(--r-md);padding:14px 12px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-1);cursor:pointer;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease)}
-  .feature:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
-  .feature:active{transform:scale(.96)}
-  .feature .fi{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,rgba(48,207,208,.18),rgba(51,8,103,.10));display:grid;place-items:center;color:var(--brand-purple);flex:0 0 36px}
-  .feature .fi svg{width:20px;height:20px}
-  .feature b{font-size:13px;font-weight:600;color:var(--ink-1)}
-  .feature.wide{grid-column:1/-1}
-
-  /* 图片预览区 */
-  .preview{height:190px;border-radius:var(--r-md);overflow:hidden;position:relative;background:linear-gradient(135deg,#3a2b6e,#1f8f97);display:grid;place-items:center}
-  .preview svg{width:64px;height:64px;color:rgba(255,255,255,.85);stroke-width:1.2}
-  .preview .tag{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.4);color:#fff;font-size:11px;padding:4px 10px;border-radius:var(--r-pill);backdrop-filter:blur(6px)}
-
-  /* 裁剪框 */
-  .crop-area{height:250px;background:#22243a;position:relative;overflow:hidden}
-  .crop-area .phrase{position:absolute;inset:0;background:linear-gradient(135deg,rgba(48,207,208,.5),rgba(51,8,103,.6));display:grid;place-items:center;color:#fff;font-size:14px}
-  .crop-box{position:absolute;left:38px;top:46px;right:38px;bottom:46px;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
-  .corner{position:absolute;width:16px;height:16px;border:3px solid var(--brand-cyan)}
-  .c-tl{top:-2px;left:-2px;border-right:0;border-bottom:0}.c-tr{top:-2px;right:-2px;border-left:0;border-bottom:0}
-  .c-bl{bottom:-2px;left:-2px;border-right:0;border-top:0}.c-br{bottom:-2px;right:-2px;border-left:0;border-top:0}
-  .toolbar{display:flex;gap:8px;margin:14px 0;overflow:auto;scrollbar-width:none}
-  .tool{width:56px;flex:0 0 56px;text-align:center;font-size:11px;color:var(--ink-3)}
-  .tool .ti{width:48px;height:48px;margin:0 auto 6px;border-radius:var(--r-sm);background:#fff;box-shadow:var(--shadow-1);display:grid;place-items:center;color:var(--brand-purple);transition:transform var(--t-fast) var(--ease),background var(--t-base) var(--ease)}
-  .tool:active .ti{transform:scale(.9)}
-  .tool.active .ti{background:var(--brand-gradient);color:#fff;box-shadow:var(--glow)}
-  .tool.active{color:var(--brand-purple);font-weight:600}
-
-  /* 列表 / 表单 */
-  .list-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
-  .list-row:last-child{border:0}
-  .list-row .li{width:34px;height:34px;border-radius:var(--r-xs);background:var(--surface-3);display:grid;place-items:center;color:var(--brand-purple)}
-  .list-row .lt{flex:1}
-  .list-row .lt b{font-size:13px;font-weight:600;display:block}
-  .list-row .lt small{font-size:11px;color:var(--ink-3)}
-  .seg{display:flex;background:var(--surface-3);border-radius:var(--r-sm);padding:3px;gap:2px;margin-bottom:14px}
-  .seg button{flex:1;border:0;background:transparent;font-family:var(--font);font-size:12px;font-weight:500;color:var(--ink-3);padding:8px 4px;border-radius:8px;cursor:pointer;transition:all var(--t-base) var(--ease)}
-  .seg button.active{background:#fff;color:var(--brand-purple);font-weight:600;box-shadow:var(--shadow-1)}
-  .field{margin-bottom:14px}
-  .field label{display:block;font-size:12px;color:var(--ink-2);margin-bottom:7px;font-weight:500}
-  .input{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 12px;font-size:13px;font-family:var(--font);background:#fff;color:var(--ink-1)}
-  .switch{position:relative;width:44px;height:26px;border-radius:var(--r-pill);background:#d6d9e4;transition:background var(--t-base) var(--ease);flex:0 0 44px}
-  .switch::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform var(--t-base) var(--ease);box-shadow:0 1px 3px rgba(0,0,0,.2)}
-  .switch.on{background:var(--brand-gradient)}
-  .switch.on::after{transform:translateX(18px)}
-  .slider{height:4px;border-radius:4px;background:var(--brand-gradient);position:relative;margin:12px 0}
-  .slider::after{content:"";position:absolute;right:24%;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--brand-cyan);box-shadow:var(--shadow-1)}
-
-  /* 批量卡片 */
-  .batch-item{display:flex;align-items:center;gap:10px;background:#fff;border-radius:var(--r-sm);padding:10px;margin-bottom:8px;box-shadow:var(--shadow-1)}
-  .thumb{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#3a2b6e,#1f8f97);flex:0 0 44px}
-  .batch-item .bi{flex:1;font-size:12px}
-  .batch-item .bi b{display:block;font-size:13px}
-  .del{color:var(--danger)}
-
-  /* 关于 */
-  .brand-block{text-align:center;padding:12px 0 18px}
-  .brand-mark{width:72px;height:72px;margin:0 auto 12px;border-radius:20px;background:var(--brand-gradient);box-shadow:var(--glow);display:grid;place-items:center;color:#fff}
-  .brand-mark svg{width:38px;height:38px;stroke-width:1.5}
-  .brand-block h3{font-size:18px;font-weight:700}
-  .brand-block small{font-size:11px;color:var(--ink-3)}
-
-  /* Tab bar */
-  .tabbar{height:58px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center}
-  .tab{text-align:center;font-size:10px;color:var(--ink-3);flex:1}
-  .tab svg{width:21px;height:21px;margin-bottom:3px;color:var(--ink-4)}
-  .tab.active{color:var(--brand-purple);font-weight:600}
-  .tab.active svg{color:var(--brand-cyan)}
-
-  .screen-label{font-size:12px;color:var(--ink-2);text-align:center;margin-top:12px;font-weight:500}
-</style>
+<link rel="stylesheet" href="shared.css">
 </head>
-<body>
+<body class="portal">
 <div class="topbar">
   <h1>图片格式工厂 · 移动端设计稿</h1>
-  <p>7 屏核心页面 · 鸿蒙色彩分层 + 品牌渐变主题 · 统一 SVG 线性图标 · 含悬停 / 按压 / 选中态</p>
+  <p>7 屏核心页面 · 结构对齐 Flutter 代码 · 点击卡片查看各页面详情</p>
 </div>
-<div class="board">
-
-  <!-- 1. 首页 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar brand"><h2>图片格式工厂</h2><button class="icon-btn" aria-label="关于"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button></div>
-    <div class="screen">
-      <div class="card tint import-card">
-        <div class="import-illustration"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
-        <h3>导入图片</h3>
-        <p>点击选择 · 纯本地处理不上传</p>
-        <button class="btn btn-primary">选择图片</button>
-      </div>
-      <div class="section-title">功能</div>
-      <div class="feature-grid">
-        <div class="feature"><div class="fi"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg></div><b>裁剪</b></div>
-        <div class="feature"><div class="fi"><svg viewBox="0 0 24 24"><path d="M3 9V3h6"/><path d="M21 15v6h-6"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></div><b>尺寸与比例</b></div>
-        <div class="feature"><div class="fi"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg></div><b>格式转换</b></div>
-        <div class="feature"><div class="fi"><svg viewBox="0 0 24 24"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg></div><b>图片压缩</b></div>
-        <div class="feature wide"><div class="fi"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div><b>标注与打码</b></div>
-      </div>
-      <div class="card tint" style="margin-top:14px;display:flex;align-items:center;gap:10px">
-        <svg viewBox="0 0 24 24" style="color:var(--brand-purple)"><rect x="3" y="3" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/></svg>
-        <div style="flex:1"><b style="font-size:13px">批量处理</b><div style="font-size:11px;color:var(--ink-3)">多图一次配置 · 可导出动图</div></div>
-        <svg viewBox="0 0 24 24" style="color:var(--ink-3)"><path d="M9 6l6 6-6 6"/></svg>
-      </div>
-    </div>
-    <div class="tabbar">
-      <div class="tab active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</div>
-      <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>图库</div>
-      <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>关于</div>
-    </div>
-  </div>
-  <div class="screen-label">① 首页 · 导入与功能入口</div>
-  </div>
-
-  <!-- 2. 裁剪 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar"><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><h2>裁剪 <span class="sub">1 / 1</span></h2><button class="icon-btn" style="color:var(--brand-purple)"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></button></div>
-    <div class="screen">
-      <div class="crop-area">
-        <div class="phrase">IMAGE · 2026</div>
-        <div class="crop-box"><span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span></div>
-      </div>
-      <div class="toolbar">
-        <div class="tool active"><div class="ti"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg></div>自由</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1"/></svg></div>16:9</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1"/></svg></div>4:3</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></div>1:1</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h18"/></svg></div>旋转</div>
-      </div>
-      <div class="card" style="padding:12px 16px">
-        <div class="list-row"><div class="li"><svg viewBox="0 0 24 24"><path d="M3 9V3h6"/><path d="M21 15v6h-6"/></svg></div><div class="lt"><b>输出尺寸</b><small>导出内容按选区范围</small></div><span style="font-size:13px;color:var(--brand-purple);font-weight:600">1200 × 800</span></div>
-      </div>
-      <div class="btn-row"><button class="btn btn-outline">还原</button><button class="btn btn-primary">下一步 · 导出</button></div>
-    </div>
-  </div>
-  <div class="screen-label">② 裁剪页 · 画布与比例工具</div>
-  </div>
-
-  <!-- 3. 尺寸与比例 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar"><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><h2>尺寸与比例</h2><button class="icon-btn" style="color:var(--brand-purple)"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></button></div>
-    <div class="screen">
-      <div class="preview"><span class="tag">原图 2400 × 1600</span><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div>
-      <div class="card" style="margin-top:14px">
-        <div class="seg"><button class="active">像素</button><button>百分比</button><button>按短边</button></div>
-        <div class="field"><label>宽度 (px)</label><input class="input" value="1200"></div>
-        <div class="field"><label>高度 (px)</label><input class="input" value="800"></div>
-        <div class="list-row" style="padding-top:4px"><div class="lt"><b>锁定比例</b><small>保持原始宽高比 3:2</small></div><div class="switch on"></div></div>
-      </div>
-      <div class="card" style="padding:12px 16px">
-        <div class="list-row"><div class="lt"><b>质量</b><small>数值越高细节越完整</small></div><span style="font-size:13px;color:var(--brand-purple);font-weight:600">85%</span></div>
-        <div class="slider"></div>
-      </div>
-      <button class="btn btn-primary">应用尺寸</button>
-    </div>
-  </div>
-  <div class="screen-label">③ 尺寸与比例 · 表单与开关</div>
-  </div>
-
-  <!-- 4. 导出 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar"><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><h2>导出</h2></div>
-    <div class="screen">
-      <div class="seg"><button class="active">格式转换</button><button>图片压缩</button></div>
-      <div class="card">
-        <div class="section-title" style="margin-top:0">目标格式</div>
-        <div class="toolbar" style="margin:6px 0 14px">
-          <div class="tool active"><div class="ti"><b style="font-size:12px;color:inherit">JPG</b></div>JPG</div>
-          <div class="tool"><div class="ti"><b style="font-size:12px">PNG</b></div>PNG</div>
-          <div class="tool"><div class="ti"><b style="font-size:12px">WEBP</b></div>WEBP</div>
-          <div class="tool"><div class="ti"><b style="font-size:12px">AVIF</b></div>AVIF</div>
-          <div class="tool"><div class="ti"><b style="font-size:12px">HEIF</b></div>HEIF</div>
-        </div>
-        <div class="list-row"><div class="lt"><b>保留透明通道</b><small>PNG / WEBP 可用</small></div><div class="switch"></div></div>
-        <div class="list-row"><div class="lt"><b>按目标体积压缩</b><small>循环逼近文件大小</small></div><div class="switch on"></div></div>
-        <div class="field" style="margin-top:12px"><label>目标体积 (KB)</label><input class="input" value="500"></div>
-      </div>
-      <div class="card" style="padding:12px 16px">
-        <div class="list-row" style="border:0"><div class="li" style="color:var(--success)"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></div><div class="lt"><b>就绪</b><small>预估输出 480 KB · 1200 × 800</small></div></div>
-      </div>
-      <button class="btn btn-primary">导出图片</button>
-    </div>
-  </div>
-  <div class="screen-label">④ 导出页 · 格式 / 压缩分段</div>
-  </div>
-
-  <!-- 5. 标注 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar"><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><h2>标注画布</h2><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></button></div>
-    <div class="screen">
-      <div class="preview" style="height:210px">
-        <span class="tag">标注中</span>
-        <div style="position:absolute;left:22%;top:30%;width:74px;height:32px;background:rgba(255,255,255,.85);border-radius:4px;display:grid;place-items:center;font-size:11px;color:#222">马赛克</div>
-        <div style="position:absolute;right:18%;bottom:24%;width:58px;height:58px;border:2px dashed var(--brand-cyan);border-radius:50%"></div>
-      </div>
-      <div class="toolbar">
-        <div class="tool active"><div class="ti"><svg viewBox="0 0 24 24"><path d="M4 20c3 0 5-1 5-4 0-2-2-3-4-2"/><path d="M9 16L20 5a2 2 0 0 0-3-3L6 13"/></svg></div>笔刷</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>马赛克</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><path d="M6 6h12"/><path d="M4 12h16"/><path d="M6 18h12"/></svg></div>模糊</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8 20h8"/></svg></div>文字</div>
-        <div class="tool"><div class="ti"><svg viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></div>擦除</div>
-      </div>
-      <div class="card" style="padding:12px 16px">
-        <div class="list-row"><div class="li"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9"/></svg></div><div class="lt"><b>标注颜色</b></div><div style="display:flex;gap:6px"><span style="width:18px;height:18px;border-radius:50%;background:var(--brand-cyan);border:2px solid #fff;box-shadow:0 0 0 2px var(--brand-cyan)"></span><span style="width:18px;height:18px;border-radius:50%;background:var(--brand-purple)"></span><span style="width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid var(--line)"></span></div></div>
-        <div class="list-row" style="border:0"><div class="lt"><b>线宽</b></div><span style="font-size:13px;color:var(--brand-purple);font-weight:600">8 px</span></div>
-        <div class="slider"></div>
-      </div>
-      <div class="btn-row"><button class="btn btn-outline">清空</button><button class="btn btn-primary">完成标注</button></div>
-    </div>
-  </div>
-  <div class="screen-label">⑤ 标注页 · 工具切换与选中态</div>
-  </div>
-
-  <!-- 6. 批量 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar"><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><h2>批量处理</h2><button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M14 3h7v7"/><path d="M21 3L10 14"/><path d="M20 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/></svg></button></div>
-    <div class="screen">
-      <div class="card" style="padding:12px 16px">
-        <div class="batch-item"><div class="thumb"></div><div class="bi"><b>photo_01.jpg</b><span style="color:var(--ink-3)">2400 × 1600</span></div><button class="icon-btn del"><svg viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button></div>
-        <div class="batch-item"><div class="thumb"></div><div class="bi"><b>photo_02.png</b><span style="color:var(--ink-3)">1920 × 1080</span></div><button class="icon-btn del"><svg viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button></div>
-        <div class="batch-item"><div class="thumb"></div><div class="bi"><b>photo_03.webp</b><span style="color:var(--ink-3)">1280 × 720</span></div><button class="icon-btn del"><svg viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button></div>
-        <button class="btn btn-outline" style="margin-top:6px">+ 添加图片</button>
-      </div>
-      <div class="card">
-        <div class="section-title" style="margin-top:0">统一配置</div>
-        <div class="seg"><button class="active">格式</button><button>调色</button><button>水印</button><button>标注</button></div>
-        <div class="list-row"><div class="lt"><b>目标格式</b></div><span style="font-size:13px;color:var(--brand-purple);font-weight:600">WEBP</span></div>
-        <div class="list-row"><div class="lt"><b>导出为动图</b><small>保持 GIF 帧序与延时</small></div><div class="switch"></div></div>
-      </div>
-      <button class="btn btn-primary">开始批量处理</button>
-    </div>
-  </div>
-  <div class="screen-label">⑥ 批量页 · 列表与统一配置</div>
-  </div>
-
-  <!-- 7. 关于 -->
-  <div>
-  <div class="phone">
-    <div class="notch"></div>
-    <div class="statusbar"><span>9:41</span><span>●●● ▰</span></div>
-    <div class="appbar brand"><h2>关于</h2></div>
-    <div class="screen">
-      <div class="card">
-        <div class="brand-block">
-          <div class="brand-mark"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div>
-          <h3>图片格式工厂</h3>
-          <small>版本 0.1.0 · 纯本地离线处理</small>
-        </div>
-      </div>
-      <div class="card" style="padding:4px 16px">
-        <div class="list-row"><div class="li" style="color:var(--success)"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="lt"><b>隐私说明</b><small>原图不上传服务器</small></div><svg viewBox="0 0 24 24" style="width:18px;color:var(--ink-4)"><path d="M9 6l6 6-6 6"/></svg></div>
-        <div class="list-row"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg></div><div class="lt"><b>第三方组件许可</b><small>Flutter、image、file_selector 等</small></div><svg viewBox="0 0 24 24" style="width:18px;color:var(--ink-4)"><path d="M9 6l6 6-6 6"/></svg></div>
-        <div class="list-row"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg></div><div class="lt"><b>原生库许可</b><small>Windows 端随包分发的编解码库</small></div><svg viewBox="0 0 24 24" style="width:18px;color:var(--ink-4)"><path d="M9 6l6 6-6 6"/></svg></div>
-        <div class="list-row" style="border:0"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg></div><div class="lt"><b>诊断日志</b><small>本地留存 · 可导出</small></div><svg viewBox="0 0 24 24" style="width:18px;color:var(--ink-4)"><path d="M9 6l6 6-6 6"/></svg></div>
-      </div>
-      <p style="text-align:center;font-size:11px;color:var(--ink-4);margin-top:8px">所有处理在本地完成 · 无需网络</p>
-    </div>
-  </div>
-  <div class="screen-label">⑦ 关于页 · 品牌标识与列表</div>
-  </div>
-
+<div class="portal-grid">
+  <a class="portal-card" href="home.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+    <div class="pc-body"><span class="pc-index">01</span><h2>首页</h2><p>导入与功能入口</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="crop.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg></div>
+    <div class="pc-body"><span class="pc-index">02</span><h2>裁剪</h2><p>画布与比例</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="resize.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div>
+    <div class="pc-body"><span class="pc-index">03</span><h2>尺寸与比例</h2><p>填充与尺寸</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="export.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></div>
+    <div class="pc-body"><span class="pc-index">04</span><h2>导出</h2><p>格式与压缩</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="annotate.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+    <div class="pc-body"><span class="pc-index">05</span><h2>标注</h2><p>工具与画布</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="batch.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+    <div class="pc-body"><span class="pc-index">06</span><h2>批量处理</h2><p>列表与统一配置</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+  <a class="portal-card" href="about.html">
+    <div class="pc-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></div>
+    <div class="pc-body"><span class="pc-index">07</span><h2>关于</h2><p>版本与隐私</p></div>
+    <svg viewBox="0 0 24 24" class="pc-arrow"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
 </div>
 </body>
 </html>

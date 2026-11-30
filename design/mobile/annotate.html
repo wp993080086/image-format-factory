@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标注 · 图片格式工厂移动端设计稿</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body class="detail">
+<div class="topbar detail-topbar">
+  <a class="back-link" href="index.html"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>返回目录</a>
+  <h1>标注</h1>
+  <p>⑤ 标注页 · 工具与画布</p>
+</div>
+<div class="detail-stage">
+  <div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar"><span>9:41</span><span class="sb-right"><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10v4"/></svg></span></div>
+  <div class="appbar"><h2>标注</h2><div class="act"><button class="btn btn-primary btn-sm" style="margin-right:2px;padding:8px 10px;font-size:12px"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>导出</button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/><path d="M3 21h12"/></svg></button></div></div>
+  <div class="screen">
+      <div class="annotate-stage">
+        <div class="preview" style="height:100%;border-radius:0;margin:0">
+          <div class="photo"><svg viewBox="0 0 390 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1f52"/><stop offset=".55" stop-color="#1c6a78"/><stop offset="1" stop-color="#38a9a4"/></linearGradient><linearGradient id="mtn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#123c52"/><stop offset="1" stop-color="#0d2a3d"/></linearGradient></defs><rect width="390" height="200" fill="url(#sky)"/><circle cx="300" cy="52" r="22" fill="#f7e6c4" opacity=".9"/><path d="M0 150 L90 70 L165 140 L235 88 L330 158 L390 110 L390 200 L0 200 Z" fill="url(#mtn)"/><path d="M0 175 L70 128 L150 178 L230 138 L320 185 L390 150 L390 200 L0 200 Z" fill="#0a2233" opacity=".85"/></svg></div>
+          <span class="mark-text">文字标注</span>
+          <span class="mark-rect"></span>
+          <span class="mark-arrow"></span>
+          <div class="propbar">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <span style="font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="9" r="1"/></svg>标注颜色</span>
+              <span class="color-dots"><i style="background:var(--brand-cyan)"></i><i style="background:var(--brand-purple)"></i><i style="background:#fff;border:1px solid var(--line-strong)"></i></span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px"><span>线宽</span><span style="color:var(--brand-purple);font-weight:600">8</span></div>
+            <div class="slider plain" style="margin:7px 0"></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="padding:12px">
+        <div class="chips-scroll"><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8 20h8"/></svg>文字</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg>直线</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><path d="M14 4h6v6"/></svg>箭头</span><span class="chip active"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>矩形</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>圆形</span><span class="chip"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6"/></svg>椭圆</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg>涂抹打码</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3"/><path d="M6 20a6 6 0 0 1 12 0"/></svg>头像块</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 8h16"/><path d="M4 12h12"/><path d="M4 16h16"/></svg>昵称条</span></div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-size:12px;color:var(--ink-2);font-weight:550">视图</span>
+          <div class="seg" style="margin:0;flex:1"><button class="active">适应</button><button>宽</button></div>
+        </div>
+        <p class="note" style="margin-bottom:8px">上下拖动查看 / 双指或滚轮缩放</p>
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg><span style="font-size:12px;color:var(--ink-2);font-weight:550">整图模糊</span>
+          <div class="slider plain" style="flex:1;margin:0"></div>
+          <span style="font-size:12px;color:var(--brand-purple);font-weight:600">关</span>
+        </div>
+      </div>
+  </div>
+</div>
+  <div class="screen-label">⑤ 标注页 · 工具与画布</div>
+</div>
+</body>
+</html>
