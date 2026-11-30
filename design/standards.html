@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片格式工厂 · 设计规范</title>
+<style>
+  :root{
+    /* 品牌渐变（用户指定） */
+    --brand-gradient: linear-gradient(to top, #30cfd0 0%, #330867 100%);
+    --brand-cyan:#30cfd0;
+    --brand-purple:#330867;
+    /* 与渐变搭配的强调色 */
+    --accent-teal:#1fb8b8;
+    --accent-indigo:#4a3a9e;
+
+    /* 中性色阶（雪域灰倾向） */
+    --ink-1:#1a1c2e;
+    --ink-2:#4a4d63;
+    --ink-3:#7c8099;
+    --ink-4:#a9adbf;
+    --line:#e7e9f2;
+    --surface-1:#ffffff;
+    --surface-2:#f6f7fb;
+    --surface-3:#eef0f7;
+    --page-bg:#f2f4f9;
+
+    /* 语义色 */
+    --success:#2fae7e;
+    --warning:#e8952f;
+    --danger:#e35f66;
+    --info:#3d7bf0;
+
+    /* 字体（鸿蒙优先，回退系统） */
+    --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+
+    /* 圆角 */
+    --r-xs:6px; --r-sm:10px; --r-md:14px; --r-lg:20px; --r-xl:28px; --r-pill:999px;
+
+    /* 阴影（三级，带品牌色倾向） */
+    --shadow-1:0 1px 3px rgba(51,8,103,.06),0 1px 2px rgba(48,207,208,.05);
+    --shadow-2:0 6px 18px rgba(51,8,103,.10),0 2px 6px rgba(48,207,208,.06);
+    --shadow-3:0 16px 40px rgba(51,8,103,.16),0 4px 12px rgba(48,207,208,.08);
+    --glow:0 8px 24px rgba(48,207,208,.35);
+
+    /* 动效 */
+    --ease:cubic-bezier(.2,.8,.2,1);
+    --t-fast:120ms; --t-base:220ms; --t-slow:360ms;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);color:var(--ink-1);background:var(--page-bg);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px 80px}
+  header.hero{background:var(--brand-gradient);color:#fff;padding:56px 28px 48px;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-120px;top:-160px;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 68%)}
+  .hero-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+  .hero h1{font-size:34px;font-weight:700;letter-spacing:.5px}
+  .hero p{margin-top:10px;font-size:15px;opacity:.85;max-width:640px}
+  .hero .tags{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap}
+  .hero .tags span{font-size:12px;padding:5px 12px;border-radius:var(--r-pill);background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22)}
+
+  section{margin-top:48px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:20px}
+  .sec-head h2{font-size:22px;font-weight:700}
+  .sec-head .no{font-size:13px;font-weight:700;color:var(--accent-teal);letter-spacing:1px}
+  .sec-head .desc{font-size:13px;color:var(--ink-3);margin-left:auto}
+
+  .card{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;box-shadow:var(--shadow-1)}
+
+  /* 色板 */
+  .grad-strip{height:110px;border-radius:var(--r-md);background:var(--brand-gradient);position:relative;display:flex;align-items:flex-end;padding:16px 20px;box-shadow:var(--shadow-2)}
+  .grad-strip b{color:#fff;font-size:14px;font-weight:600}
+  .grad-strip small{color:rgba(255,255,255,.8);font-size:12px}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}
+  .sw{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:#fff}
+  .sw .chip{height:64px}
+  .sw .meta{padding:10px 12px}
+  .sw .meta b{display:block;font-size:13px;font-weight:600}
+  .sw .meta code{font-size:11px;color:var(--ink-3)}
+
+  /* 文本层级 */
+  .type-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .type-row:last-child{border:0}
+  .type-row .sample{min-width:200px}
+  .type-row .label{font-size:12px;color:var(--ink-3)}
+
+  /* 字重 */
+  .weights{display:flex;gap:0;flex-wrap:wrap}
+  .weight{flex:1;min-width:120px;text-align:center;padding:18px 8px;border-right:1px solid var(--line)}
+  .weight:last-child{border:0}
+  .weight b{display:block;font-size:26px}
+  .weight span{font-size:12px;color:var(--ink-3)}
+
+  /* 圆角 */
+  .radii{display:flex;gap:18px;flex-wrap:wrap}
+  .radius-item{text-align:center}
+  .radius-item .box{width:76px;height:76px;background:var(--brand-gradient);box-shadow:var(--shadow-1)}
+  .radius-item span{display:block;font-size:12px;color:var(--ink-3);margin-top:8px}
+
+  /* 阴影 */
+  .shadows{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}
+  .shadow-item{background:#fff;border-radius:var(--r-md);padding:24px 16px;text-align:center;font-size:12px;color:var(--ink-3)}
+  .shadow-item .plate{height:56px;border-radius:var(--r-sm);background:#fff;margin-bottom:14px;display:grid;place-items:center;font-weight:600;color:var(--brand-purple)}
+  .s1{box-shadow:var(--shadow-1)} .s2{box-shadow:var(--shadow-2)} .s3{box-shadow:var(--shadow-3)} .sg{box-shadow:var(--glow);background:var(--brand-gradient)!important;color:#fff!important}
+
+  /* 间距 */
+  .spacings{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  .space-item{text-align:center}
+  .space-item .bar{background:var(--brand-cyan);border-radius:3px;margin:0 auto 8px;width:3px}
+  .space-item span{font-size:12px;color:var(--ink-3)}
+
+  /* 按钮与交互 */
+  .btn-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .btn{font-family:var(--font);font-size:14px;font-weight:600;border:0;cursor:pointer;border-radius:var(--r-sm);padding:12px 24px;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease),filter var(--t-base) var(--ease)}
+  .btn-primary{background:var(--brand-gradient);color:#fff;box-shadow:var(--glow)}
+  .btn-secondary{background:#fff;color:var(--brand-purple);border:1px solid var(--line);box-shadow:var(--shadow-1)}
+  .btn-ghost{background:transparent;color:var(--accent-teal)}
+  .btn:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
+  .btn-primary:hover{box-shadow:0 12px 30px rgba(48,207,208,.45)}
+  .btn:active{transform:scale(.96);filter:brightness(.95)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn:focus-visible{outline:3px solid rgba(48,207,208,.5);outline-offset:2px}
+  .hint{font-size:12px;color:var(--ink-3);margin-top:14px}
+
+  /* 图标 */
+  .icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:12px}
+  .icon-cell{background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:18px 8px;text-align:center;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease)}
+  .icon-cell:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+  .icon-cell svg{width:26px;height:26px;stroke:var(--brand-purple);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .icon-cell span{display:block;font-size:11px;color:var(--ink-3);margin-top:10px}
+  .icon-note{font-size:13px;color:var(--ink-2);background:#fff;border-left:3px solid var(--brand-cyan);padding:12px 16px;border-radius:0 var(--r-sm) var(--r-sm) 0;margin-bottom:16px}
+
+  /* token 表 */
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--r-md);overflow:hidden;font-size:13px;box-shadow:var(--shadow-1)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+  th{background:var(--surface-2);font-weight:600;color:var(--ink-2)}
+  tr:last-child td{border:0}
+  td code{font-size:12px;color:var(--accent-indigo)}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:8px;border:1px solid rgba(0,0,0,.06)}
+  footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <h1>图片格式工厂 · 设计规范</h1>
+    <p>统一移动端与桌面端的视觉语言。以鸿蒙 HarmonyOS 色彩分层（基础 / 语义 / 组件 Token）为骨架，叠加项目品牌渐变，形成可落地的 Design Token 体系。</p>
+    <div class="tags"><span>品牌渐变主题</span><span>鸿蒙 Token 分层</span><span>线性 SVG 图标</span><span>浅色基线</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <div class="sec-head"><span class="no">01</span><h2>品牌主色</h2><span class="desc">全局唯一渐变，按钮 / 图标 / 强调元素共用</span></div>
+    <div class="card">
+      <div class="grad-strip"><div><b>Brand Gradient</b><br><small>linear-gradient(to top, #30cfd0 0%, #330867 100%)</small></div></div>
+      <div class="swatches" id="brandSwatches"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">02</span><h2>色彩分层</h2><span class="desc">基础色 → 语义色 → 组件色，逐级引用</span></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>层级</th><th>Token</th><th>色值</th><th>用途</th></tr></thead>
+        <tbody id="colorTable"></tbody>
+      </table>
+      <p class="hint">文字 / 图标四级透明度：一级 100% → 二级 65% → 三级 45% → 四级 30%；反色用于渐变或图片之上，恒为高亮。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">03</span><h2>文字层级与字重</h2><span class="desc">鸿蒙四级文本色 + 四档字重</span></div>
+    <div class="card">
+      <div class="type-row"><div class="sample" style="color:var(--ink-1);font-size:17px;font-weight:600">一级文本 · 页面标题</div><span class="label">font-primary · 100% · 600/700</span></div>
+      <div class="type-row"><div class="sample" style="color:var(--ink-2);font-size:15px">二级文本 · 正文内容</div><span class="label">font-secondary · 65% · 400/500</span></div>
+      <div class="type-row"><div class="sample" style="color:var(--ink-3);font-size:13px">三级文本 · 辅助说明</div><span class="label">font-tertiary · 45% · 400</span></div>
+      <div class="type-row"><div class="sample" style="color:var(--ink-4);font-size:12px">四级文本 · 禁用 / 占位</div><span class="label">font-fourth · 30% · 400</span></div>
+      <div class="type-row"><div class="sample" style="color:#fff;background:var(--brand-gradient);padding:6px 14px;border-radius:var(--r-xs);display:inline-block">反色文本 · 渐变之上</div><span class="label">font-on-brand · 恒高亮</span></div>
+      <div class="weights" style="margin-top:20px">
+        <div class="weight"><b style="font-weight:400">Regular</b><span>400 · 正文</span></div>
+        <div class="weight"><b style="font-weight:500">Medium</b><span>500 · 次要标题</span></div>
+        <div class="weight"><b style="font-weight:600">Semibold</b><span>600 · 标题 / 按钮</span></div>
+        <div class="weight"><b style="font-weight:700">Bold</b><span>700 · 主标题</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">04</span><h2>圆角</h2><span class="desc">六级圆角，卡片与按钮分级使用</span></div>
+    <div class="card"><div class="radii" id="radii"></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">05</span><h2>阴影与光影</h2><span class="desc">三级投影 + 品牌光晕，克制不浮夸</span></div>
+    <div class="card">
+      <div class="shadows">
+        <div class="shadow-item"><div class="plate s1">Shadow 1</div>轻层 · 卡片</div>
+        <div class="shadow-item"><div class="plate s2">Shadow 2</div>中层 · 悬浮</div>
+        <div class="shadow-item"><div class="plate s3">Shadow 3</div>高层 · 弹层</div>
+        <div class="shadow-item"><div class="plate sg">Glow</div>品牌光晕 · 主按钮</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">06</span><h2>间距</h2><span class="desc">4px 基准栅格</span></div>
+    <div class="card"><div class="spacings" id="spacings"></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">07</span><h2>交互与动效</h2><span class="desc">悬停抬升 · 按压回弹 · 焦点描边</span></div>
+    <div class="card">
+      <div class="btn-row">
+        <button class="btn btn-primary">主要按钮</button>
+        <button class="btn btn-secondary">次要按钮</button>
+        <button class="btn btn-ghost">文字按钮</button>
+        <button class="btn btn-primary" disabled>禁用态</button>
+      </div>
+      <p class="hint">过渡时长：快 120ms / 基准 220ms / 慢 360ms，缓动 cubic-bezier(.2,.8,.2,1)。按压 scale(0.96) + 亮度降低；键盘焦点 3px 青色描边。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">08</span><h2>图标库</h2><span class="desc">24×24 线性描边，stroke 1.8，统一圆角端点</span></div>
+    <div class="card">
+      <div class="icon-note">全部图标为内联 SVG，禁用 emoji。线宽 1.8、圆角端点 / 连接，颜色继承 currentColor，项目中用品牌深紫或反色。</div>
+      <div class="icon-grid" id="iconGrid"></div>
+    </div>
+  </section>
+
+  <footer>图片格式工厂 · 设计规范 v1 · 2026-11-30</footer>
+</div>
+
+<script>
+  // 品牌与搭配色
+  const brand=[
+    ['品牌青','#30cfd0'],['品牌深紫','#330867'],['强调青（深）','#1fb8b8'],['强调靛（浅）','#4a3a9e']
+  ];
+  document.getElementById('brandSwatches').innerHTML=brand.map(([n,c])=>`
+    <div class="sw"><div class="chip" style="background:${c}"></div><div class="meta"><b>${n}</b><code>${c}</code></div></div>`).join('');
+
+  // 色彩分层表
+  const rows=[
+    ['基础','brand','#30cfd0 → #330867','品牌渐变，主按钮 / 强调'],
+    ['基础','comp-container','#ffffff / #f6f7fb','组件容器一级 / 二级背景'],
+    ['基础','background-primary','#f2f4f9','页面背景'],
+    ['语义','font-primary','#1a1c2e','一级文本'],
+    ['语义','font-secondary','#4a4d63','二级文本'],
+    ['语义','font-tertiary','#7c8099','三级文本'],
+    ['语义','font-fourth','#a9adbf','四级 / 禁用'],
+    ['语义','font-on-brand','#ffffff','渐变之上反色'],
+    ['语义','success','#2fae7e','成功 / 完成'],
+    ['语义','warning','#e8952f','警告'],
+    ['语义','danger','#e35f66','错误 / 删除'],
+    ['组件','interactive-hover','rgba(48,207,208,.10)','悬停'],
+    ['组件','interactive-pressed','rgba(48,207,208,.18)','按压'],
+    ['组件','interactive-focus','#30cfd0','焦点描边'],
+  ];
+  document.getElementById('colorTable').innerHTML=rows.map(([lv,t,c,u])=>`
+    <tr><td>${lv}</td><td><code>${t}</code></td><td><span class="dot" style="background:${c.startsWith('linear')?'var(--brand-gradient)':c}"></span>${c}</td><td>${u}</td></tr>`).join('');
+
+  // 圆角
+  const radii=[['xs','6px'],['sm','10px'],['md','14px'],['lg','20px'],['xl','28px'],['pill','999px']];
+  document.getElementById('radii').innerHTML=radii.map(([n,v])=>`
+    <div class="radius-item"><div class="box" style="border-radius:${v}"></div><span>${n} · ${v}</span></div>`).join('');
+
+  // 间距
+  const spaces=[4,8,12,16,20,24,32,40];
+  document.getElementById('spacings').innerHTML=spaces.map(v=>`
+    <div class="space-item"><div class="bar" style="height:${v}px"></div><span>${v}px</span></div>`).join('');
+
+  // 图标（线性 SVG 统一风格）
+  const I={
+    image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+    crop:'<path d="M6 2v16h16"/><path d="M2 6h16v16"/>',
+    resize:'<path d="M3 9V3h6"/><path d="M21 15v6h-6"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+    swap:'<path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/>',
+    compress:'<path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/>',
+    annotate:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    batch:'<rect x="3" y="3" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    upload:'<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    download:'<path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+    export:'<path d="M14 3h7v7"/><path d="M21 3L10 14"/><path d="M20 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/>',
+    undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
+    check:'<path d="M4 12l5 5L20 6"/>',
+    close:'<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+    chevron:'<path d="M9 6l6 6-6 6"/>',
+    brush:'<path d="M4 20c3 0 5-1 5-4 0-2-2-3-4-2"/><path d="M9 16L20 5a2 2 0 0 0-3-3L6 13"/>',
+    text:'<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8 20h8"/>',
+    mosaic:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    blur:'<path d="M6 6h12"/><path d="M4 12h16"/><path d="M6 18h12"/>',
+    sliders:'<path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/>',
+    play:'<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>',
+    folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  };
+  const labels={image:'图片',crop:'裁剪',resize:'尺寸',swap:'格式转换',compress:'压缩',annotate:'标注',batch:'批量',info:'关于',upload:'导入',download:'下载',export:'导出',undo:'撤销',redo:'重做',check:'完成',close:'关闭',chevron:'更多',brush:'笔刷',text:'文字',mosaic:'马赛克',blur:'模糊',sliders:'调色',play:'动图',folder:'文件',lock:'隐私',shield:'安全'};
+  document.getElementById('iconGrid').innerHTML=Object.entries(I).map(([k,v])=>`
+    <div class="icon-cell"><svg viewBox="0 0 24 24">${v}</svg><span>${labels[k]}</span></div>`).join('');
+</script>
+</body>
+</html>
