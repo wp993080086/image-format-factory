@@ -12,6 +12,7 @@ import '../../core/log/app_logger.dart';
 import '../../core/platform/app_platform.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/line_icon.dart';
 import '../../services/file/export_service.dart';
 
 /// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志导出。
@@ -126,11 +127,22 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppTokens.spaceLg),
             children: [
+              // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行
               const AppCard(
-                child: AppListTile(
-                  icon: Icons.photo_size_select_large,
-                  title: appName,
-                  subtitle: '版本 $appVersionLabel',
+                padding: EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+                child: Column(
+                  children: [
+                    AppListTile(
+                      icon: Icons.photo_size_select_large,
+                      title: appName,
+                      subtitle: '版本 $appVersionLabel',
+                    ),
+                    AppListTile(
+                      icon: Icons.person_outline,
+                      title: '作者',
+                      subtitle: '鹏多多',
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppTokens.spaceLg),
@@ -150,7 +162,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                             const Icon(
                               Icons.check,
                               size: 16,
-                              color: AppTokens.success,
+                              color: AppTokens.brandPurple,
                             ),
                             const SizedBox(width: AppTokens.spaceSm),
                             Expanded(
@@ -162,6 +174,46 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                           ],
                         ),
                       ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppTokens.spaceLg),
+              const SectionLabel('诊断日志'),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '日志只保存在本机应用目录，最多保留最近 3 次会话、'
+                      '单个会话上限 2MB。遇到问题时可导出发给开发者，'
+                      '导出前请自行确认其中不含敏感路径。',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppTokens.spaceMd),
+                    // 设计稿 .btn-outline.btn-sm：白底描边小按钮
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppOutlineButton(
+                        onPressed: _exporting ? null : _exportDiagnostics,
+                        expanded: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const LineDraw(
+                              LineIcon.download,
+                              size: 18,
+                              color: AppTokens.brandPurple,
+                            ),
+                            const SizedBox(width: AppTokens.spaceXs + 2),
+                            Text(_exporting ? '正在导出…' : '导出诊断日志'),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -235,27 +287,6 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                             ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppTokens.spaceLg),
-              const SectionLabel('诊断日志'),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '日志只保存在本机应用目录，最多保留最近 3 次会话、'
-                      '单个会话上限 2MB。遇到问题时可导出发给开发者，'
-                      '导出前请自行确认其中不含敏感路径。',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppTokens.spaceMd),
-                    OutlinedButton.icon(
-                      onPressed: _exporting ? null : _exportDiagnostics,
-                      icon: const Icon(Icons.download_outlined),
-                      label: Text(_exporting ? '正在导出…' : '导出诊断日志'),
                     ),
                   ],
                 ),

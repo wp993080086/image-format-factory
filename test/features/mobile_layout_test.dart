@@ -105,28 +105,26 @@ Future<void> _boot(
   await tester.pumpAndSettle();
 }
 
-/// 走完四页并在每步后确认没有布局溢出。
+/// 走完三页并在每步后确认没有布局溢出。
+///
+/// 数据隔离后（设计规范 08 节）首页是纯入口，各功能页进入即选图，
+/// 巡检不需要先导入图片。
 Future<void> _walkAllPages(WidgetTester tester) async {
-  // 首页 → 导入
-  await tester.tap(find.text('选择文件'));
-  await tester.pumpAndSettle();
-  expect(tester.takeException(), isNull, reason: '导入后首页溢出');
-
-  // 裁剪页
+  // 裁剪页（空态）
   await tester.tap(find.text('裁剪'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: '裁剪页溢出');
   await tester.tap(find.byType(BackButton));
   await tester.pumpAndSettle();
 
-  // 尺寸与比例页
+  // 尺寸与比例页（空态）
   await tester.tap(find.text('尺寸与比例'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: '尺寸页溢出');
   await tester.tap(find.byType(BackButton));
   await tester.pumpAndSettle();
 
-  // 导出面板
+  // 导出面板（空态）
   await tester.tap(find.text('格式转换'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: '导出面板溢出');
@@ -145,9 +143,9 @@ void main() {
 
   testWidgets('手机视口下导出面板仍提供全部格式入口', (tester) async {
     await _boot(tester, const Size(360, 740));
-    await tester.tap(find.text('选择文件'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('格式转换'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('选择一张图片转换格式'));
     await tester.pumpAndSettle();
 
     expect(find.text('输出格式'), findsOneWidget);

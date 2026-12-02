@@ -28,7 +28,7 @@ abstract final class AppTokens {
   static const surface1 = Color(0xFFFFFFFF);
   static const surface2 = Color(0xFFF7F8FC);
   static const surface3 = Color(0xFFEEF0F7);
-  static const pageBg = Color(0xFFF4F6FB);
+  static const pageBg = Color(0xFFF5F6FA);
 
   // 语义色
   static const success = Color(0xFF2EA779);

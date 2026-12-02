@@ -44,33 +44,35 @@ class BatchPage extends ConsumerWidget {
             ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-            children: [
-              _PickerCard(state: state, notifier: notifier),
-              const SizedBox(height: AppTokens.spaceLg),
-              if (state.stage == BatchStage.configuring) ...[
-                _ConfigCard(config: state.config, notifier: notifier),
-                const SizedBox(height: AppTokens.spaceLg),
-                GradientButton.icon(
-                  onPressed: notifier.run,
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text('开始批量导出（${state.items.length} 张）'),
+      // 读取 / 解码缩略图期间与裁剪页一致：整页线性进度 + 文案
+      body: state.stage == BatchStage.picking
+          ? const AppBusyState(label: '正在读取图片…')
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView(
+                  padding: const EdgeInsets.all(AppTokens.spaceLg),
+                  children: [
+                    _PickerCard(state: state, notifier: notifier),
+                    const SizedBox(height: AppTokens.spaceLg),
+                    if (state.stage == BatchStage.configuring) ...[
+                      _ConfigCard(config: state.config, notifier: notifier),
+                      const SizedBox(height: AppTokens.spaceLg),
+                      GradientButton(
+                        onPressed: notifier.run,
+                        child: Text('批量导出（${state.items.length} 张）'),
+                      ),
+                    ],
+                    if (state.stage == BatchStage.running) ...[
+                      _ProgressCard(state: state),
+                    ],
+                    if (state.stage == BatchStage.done) ...[
+                      _ResultCard(state: state, notifier: notifier),
+                    ],
+                  ],
                 ),
-              ],
-              if (state.stage == BatchStage.running) ...[
-                _ProgressCard(state: state),
-              ],
-              if (state.stage == BatchStage.done) ...[
-                _ResultCard(state: state, notifier: notifier),
-              ],
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
     );
   }
 }
@@ -83,6 +85,8 @@ class _PickerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 设计稿（batch.html）：空态 = 标题 + 卡内选图区；编辑态 = 标题 + 继续添加 + 列表
+    final isEmpty = state.items.isEmpty;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,16 +100,22 @@ class _PickerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppTokens.spaceSm),
-              GradientButton.icon(
-                onPressed: state.busy ? null : notifier.pickImages,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(state.items.isEmpty ? '选择图片' : '继续添加'),
-                expanded: false,
-              ),
+              // 空态按设计稿不放按钮，选图区即入口
+              if (!isEmpty)
+                GradientButton.icon(
+                  onPressed: state.busy ? null : notifier.pickImages,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('继续添加'),
+                  expanded: false,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 10,
+                  ),
+                ),
             ],
           ),
           // 批量入口的描述下沉到选图卡片：未选图时展示能力说明，选完即隐藏。
-          if (state.items.isEmpty)
+          if (isEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceXs),
               child: Text(
@@ -115,6 +125,16 @@ class _PickerCard extends StatelessWidget {
                     ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceSm),
+              child: AppPickEmpty(
+                message: '选择多张图片批量处理',
+                height: 130,
+                bordered: false,
+                onTap: state.busy ? null : notifier.pickImages,
+              ),
+            ),
+          ],
           if (state.skippedDuplicates > 0)
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceSm),
@@ -123,7 +143,7 @@ class _PickerCard extends StatelessWidget {
                 style: const TextStyle(color: AppTokens.brandPurple),
               ),
             ),
-          if (state.items.isNotEmpty) ...[
+          if (!isEmpty) ...[
             const Divider(height: AppTokens.spaceXxl),
             const SectionLabel('已选图片', bottom: AppTokens.spaceXs),
             ...state.items.map(
@@ -172,7 +192,6 @@ class _ConfigCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionLabel('统一配置', bottom: AppTokens.spaceMd),
           AppSelectField<ImageFormat>(
             label: '目标格式',
             value: exportable.contains(config.targetFormat)

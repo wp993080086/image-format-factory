@@ -14,6 +14,7 @@ import '../../core/image/crop_selection.dart';
 import '../../core/image/image_header_probe.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/line_icon.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -26,8 +27,9 @@ class CropPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(editorControllerProvider);
-    void onPick() => ref.read(editorControllerProvider.notifier).pickAndLoad();
+    final state = ref.watch(editorControllerProvider(EditorFeature.crop));
+    void onPick() =>
+        ref.read(editorControllerProvider(EditorFeature.crop).notifier).pickAndLoad();
     return Scaffold(
       appBar: AppBar(
         title: const Text('裁剪'),
@@ -106,7 +108,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   final _canvasFocus = FocusNode(debugLabel: 'cropCanvas');
 
   EditorController get _controller =>
-      ref.read(editorControllerProvider.notifier);
+      ref.read(editorControllerProvider(EditorFeature.crop).notifier);
 
   ImageDimensions get _sourceSize => widget.state.decoded!.sourceSize;
 
@@ -561,15 +563,17 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
 
     // 选区被外部（输入框、比例切换）改动后同步尺寸输入框。
     // Riverpod 3 要求监听必须在 build 中注册，框架会随 element 自动清理。
-    ref.listen(editorControllerProvider, (previous, next) {
+    ref.listen(editorControllerProvider(EditorFeature.crop), (previous, next) {
       final crop = next.crop;
       if (crop != null) _syncSizeFields(crop);
     });
 
+    // 设计稿（crop.html 状态 B）：画布全宽 + 白色工具面板 + 页底色页脚
     return Column(
       children: [
         Expanded(child: _buildCanvas(selection)),
         _buildPanel(selection),
+        _buildFooter(selection),
       ],
     );
   }
@@ -623,9 +627,10 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                   ),
                   child: Stack(
                     children: [
-                      // 留白地带：默认背景色，便于看清图片边界、拖动手柄。
+                      // 留白地带：白色背景，便于看清图片边界、拖动手柄
+                      // （设计稿画布为浅灰 pageBg，实际观感偏灰，改为白色）
                       const Positioned.fill(
-                        child: ColoredBox(color: AppTokens.pageBg),
+                        child: ColoredBox(color: Colors.white),
                       ),
                       Transform(
                         transform: _viewMatrix(box),
@@ -734,6 +739,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     );
   }
 
+  /// 工具面板（设计稿 .shot-panel）：形状 seg + 尺寸、比例 chips、选区输入行、位置说明。
   Widget _buildPanel(CropSelection selection) {
     final theme = Theme.of(context);
     final state = widget.state;
@@ -747,31 +753,36 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
         children: [
           Row(
             children: [
-              SegmentedButton<CropShape>(
-                segments: [
-                  for (final shape in CropShape.values)
-                    ButtonSegment(value: shape, label: Text(shape.label)),
-                ],
-                selected: {state.cropShape},
-                onSelectionChanged: (value) {
-                  final shape = value.first;
-                  _controller.updateCropShape(shape);
-                  _applyFrameRatio(
-                    shape == CropShape.circle ? 1.0 : state.cropAspect.ratio,
-                    _box,
-                  );
-                },
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              SizedBox(
+                width: 150,
+                child: AppSegmented<CropShape>(
+                  segments: [
+                    for (final shape in CropShape.values)
+                      (value: shape, label: shape.label),
+                  ],
+                  selected: state.cropShape,
+                  onChanged: (shape) {
+                    _controller.updateCropShape(shape);
+                    _applyFrameRatio(
+                      shape == CropShape.circle ? 1.0 : state.cropAspect.ratio,
+                      _box,
+                    );
+                  },
+                  bordered: true,
+                ),
               ),
               const Spacer(),
               Text(
                 '${area.width} × ${area.height}',
-                style: theme.textTheme.bodySmall,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTokens.ink3,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.spaceSm),
+          const SizedBox(height: 11),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -786,17 +797,19 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                       _applyFrameRatio(aspect.ratio, _box);
                     },
                   ),
-                  const SizedBox(width: AppTokens.spaceSm),
+                  const SizedBox(width: 7),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: AppTokens.spaceSm),
+          const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: AppTextField(
                   label: '选区宽度',
+                  labelOutside: true,
                   controller: _widthCtrl,
                   focusNode: _widthFocus,
                   keyboardType: TextInputType.number,
@@ -807,12 +820,15 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                 ),
               ),
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
-                child: Text('×'),
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSm,
+                ),
+                child: Text('×', style: TextStyle(fontSize: 13, color: AppTokens.ink4)),
               ),
               Expanded(
                 child: AppTextField(
                   label: '选区高度',
+                  labelOutside: true,
                   controller: _heightCtrl,
                   focusNode: _heightFocus,
                   keyboardType: TextInputType.number,
@@ -827,37 +843,43 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                 message: '还原为整图',
                 child: IconButton(
                   onPressed: _resetCropAndFrame,
-                  icon: const Icon(Icons.restart_alt),
+                  icon: const LineDraw(
+                    LineIcon.reset,
+                    size: 22,
+                    color: AppTokens.ink2,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.spaceSm),
+          const SizedBox(height: 7),
           Text(
             '选区左上角 x ${area.x}, y ${area.y} · 原图 ${source.width} × ${source.height}',
-            style: theme.textTheme.bodySmall,
-          ),
-          // 固定占位：切形状时面板高度不变，画布也不会跟着忽大忽小。
-          Padding(
-            padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-            child: Opacity(
-              opacity: state.cropShape == CropShape.circle ? 1 : 0,
-              child: Text(
-                '圆形选区输出方形画布，圆外填充透明',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppTokens.spaceMd),
-          GradientButton(
-            onPressed: () => context.push(AppRoutes.exportPanel),
-            child: const Text('导出'),
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTokens.ink3),
           ),
         ],
       ),
     );
+  }
+
+  /// 页脚（设计稿 .shot-footer）：重选 + 导出，重选有二次确认。
+  Widget _buildFooter(CropSelection selection) {
+    return AppFooterBar(
+      onReselect: () => _confirmReselect(),
+      onExport: () => context.push('${AppRoutes.exportPanel}?from=crop'),
+    );
+  }
+
+  /// 重选二次确认（设计稿 confirm-dialog）：确认后清空当前会话回到空态。
+  Future<void> _confirmReselect() async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      icon: LineIcon.crop,
+      title: '重新选择图片？',
+      message: '当前已选图片与编辑内容将被清除',
+      confirmLabel: '确定重选',
+    );
+    if (confirmed && mounted) _controller.reset();
   }
 }
 
@@ -943,25 +965,25 @@ class _SelectionPainter extends CustomPainter {
       Path()..addRect(Offset.zero & size),
       shapePath,
     );
-    canvas.drawPath(outside, Paint()..color = const Color(0x73000000));
+    canvas.drawPath(outside, Paint()..color = const Color(0x42000000));
 
     final border = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = Colors.white;
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.95);
     if (shape == CropShape.circle) {
       canvas.drawOval(frame, border);
     } else {
       canvas.drawRect(frame, border);
     }
 
-    // 手柄：品牌青实心圆 + 白色描边，与 HTML 稿的青色控制点一致
-    const radius = 4.5;
-    final fill = Paint()..color = AppTokens.brandCyan;
+    // 手柄：白底 + 3px 品牌青描边圆点（设计稿 .crop-handle 14px）
+    const radius = 7.0;
+    final fill = Paint()..color = Colors.white;
     final edge = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = Colors.white;
+      ..strokeWidth = 3
+      ..color = const Color(0xFF2ED3C4);
     for (final point in _handlePositions(frame, shape).values) {
       canvas.drawCircle(point, radius, fill);
       canvas.drawCircle(point, radius, edge);
@@ -973,19 +995,123 @@ class _SelectionPainter extends CustomPainter {
       old.frame != frame || old.shape != shape;
 }
 
-/// 空态：引导选图。
+/// 空态（设计稿 crop.html 状态 A）：画布居中正方形虚线选图框 + 参数面板 + 导出。
+/// 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
 class _EmptyView extends StatelessWidget {
   const _EmptyView({required this.onPick});
 
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) => AppEmptyState(
-    icon: Icons.image_outlined,
-    message: '尚未选择图片',
-    actionLabel: '选择图片',
-    onAction: onPick,
-  );
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: Container(
+            color: AppTokens.pageBg,
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
+            alignment: Alignment.center,
+            // 正方形圆角虚线框：无底色，尽可能撑满画布，中央加号 + 引导文案
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: AppPickEmpty(
+                message: '选择一张图片开始裁剪',
+                onTap: onPick,
+              ),
+            ),
+          ),
+        ),
+        const PickBlockTap(child: _DisabledPanel()),
+        PickBlockTap(child: AppFooterBar(onExport: () {})),
+      ],
+    );
+  }
+}
+
+/// 空态面板：控件按正常样式渲染，点按由外层 PickBlockTap 统一 toast 拦截。
+class _DisabledPanel extends StatelessWidget {
+  const _DisabledPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 150,
+                child: AppSegmented<CropShape>(
+                  segments: [
+                    for (final shape in CropShape.values)
+                      (value: shape, label: shape.label),
+                  ],
+                  selected: CropShape.rectangle,
+                  bordered: true,
+                ),
+              ),
+              const Spacer(),
+              const Text(
+                '0 × 0',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTokens.ink3,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final aspect in CropAspect.values) ...[
+                  AppChoiceChip(
+                    label: aspect.label,
+                    selected: aspect == CropAspect.free,
+                    onSelected: (_) {},
+                  ),
+                  const SizedBox(width: 7),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(
+                child: AppTextField(
+                  label: '选区宽度',
+                  labelOutside: true,
+                  initialValue: '0',
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
+                child: Text('×', style: TextStyle(fontSize: 13, color: AppTokens.ink4)),
+              ),
+              const Expanded(
+                child: AppTextField(
+                  label: '选区高度',
+                  labelOutside: true,
+                  initialValue: '0',
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceSm),
+              IconButton(
+                onPressed: () {},
+                icon: const LineDraw(LineIcon.reset, size: 22, color: AppTokens.ink2),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 「中」态：探测/解码进度（PRD 九.3 三段进度）。

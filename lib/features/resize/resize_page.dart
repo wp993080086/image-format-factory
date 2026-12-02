@@ -11,6 +11,7 @@ import '../../core/image/image_header_probe.dart';
 import '../../core/image/resize_geometry.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/line_icon.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -23,8 +24,11 @@ class ResizePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(editorControllerProvider);
-    void onPick() => ref.read(editorControllerProvider.notifier).pickAndLoad();
+    final state = ref.watch(editorControllerProvider(EditorFeature.resize));
+    void onPick() =>
+        ref
+            .read(editorControllerProvider(EditorFeature.resize).notifier)
+            .pickAndLoad();
     return Scaffold(
       appBar: AppBar(title: const Text('尺寸与比例')),
       body: switch (state.stage) {
@@ -63,7 +67,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
   late int _background;
 
   EditorController get _controller =>
-      ref.read(editorControllerProvider.notifier);
+      ref.read(editorControllerProvider(EditorFeature.resize).notifier);
 
   /// 缩放基准：裁剪生效后是选区尺寸，否则是原图尺寸。
   ///
@@ -168,40 +172,51 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
   void _goExport() {
     // 点按钮前可能仍有未提交的输入（移动端尤其如此）
     _apply();
-    context.push(AppRoutes.exportPanel);
+    context.push('${AppRoutes.exportPanel}?from=resize');
   }
 
   @override
   Widget build(BuildContext context) {
     final target = _target;
+    // 设计稿（resize.html 状态 B）：画布 + 工具面板 + 页脚
     return Column(
       children: [
         Expanded(child: _buildPreview(target)),
         _buildPanel(target),
+        _buildFooter(),
       ],
     );
   }
 
   Widget _buildPreview(ResizeTarget target) {
     final aspect = (target.width / target.height).clamp(0.05, 20.0);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTokens.spaceXxl),
-        child: AspectRatio(
-          aspectRatio: aspect,
-          child: ClipRect(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (target.isTransparent)
-                  const CustomPaint(painter: _CheckerboardPainter())
-                else
-                  ColoredBox(color: Color(target.backgroundArgb)),
-                _buildPreviewImage(target),
-              ],
+    return Container(
+      color: AppTokens.pageBg,
+      alignment: Alignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 设计稿 .center-photo：照片宽约为画布宽的 70%（270/390），不铺满
+          var width = constraints.maxWidth * 0.7;
+          if (width / aspect > constraints.maxHeight) {
+            width = constraints.maxHeight * aspect;
+          }
+          return SizedBox(
+            width: math.max(0, width),
+            height: math.max(0, width / aspect),
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (target.isTransparent)
+                    const CustomPaint(painter: _CheckerboardPainter())
+                  else
+                    ColoredBox(color: Color(target.backgroundArgb)),
+                  _buildPreviewImage(target),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -277,7 +292,6 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
   }
 
   Widget _buildPanel(ResizeTarget target) {
-    final theme = Theme.of(context);
     final base = _baseSize;
     final cropped = widget.state.hasCrop;
     // 提示按「当前目标是否触顶」推导，而不是记录一次钳制事件：
@@ -298,32 +312,32 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<ResizeMode>(
-                  segments: [
-                    for (final mode in ResizeMode.values)
-                      ButtonSegment(value: mode, label: Text(mode.label)),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (value) => _setMode(value.first),
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ),
+          AppSegmented<ResizeMode>(
+            segments: [
+              for (final mode in ResizeMode.values)
+                (value: mode, label: mode.label),
             ],
+            selected: _mode,
+            onChanged: _setMode,
+            bordered: true,
           ),
-          const SizedBox(height: AppTokens.spaceSm),
-          Text(_mode.description, style: theme.textTheme.bodySmall),
-          const SizedBox(height: AppTokens.spaceSm),
+          const SizedBox(height: 11),
+          Text(
+            _mode.description,
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: AppTokens.ink3,
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: AppTextField(
                   label: '宽（px）',
+                  labelOutside: true,
                   controller: _widthCtrl,
                   focusNode: _widthFocus,
                   keyboardType: TextInputType.number,
@@ -337,11 +351,15 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                 padding: EdgeInsets.symmetric(
                   horizontal: AppTokens.spaceSm,
                 ),
-                child: Text('×'),
+                child: Text(
+                  '×',
+                  style: TextStyle(fontSize: 13, color: AppTokens.ink4),
+                ),
               ),
               Expanded(
                 child: AppTextField(
                   label: '高（px）',
+                  labelOutside: true,
                   controller: _heightCtrl,
                   focusNode: _heightFocus,
                   keyboardType: TextInputType.number,
@@ -369,7 +387,11 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                     _controller.resetResize();
                     _syncFields(base.width, base.height, force: true);
                   },
-                  icon: const Icon(Icons.restart_alt),
+                  icon: const LineDraw(
+                    LineIcon.reset,
+                    size: 22,
+                    color: AppTokens.ink2,
+                  ),
                 ),
               ),
             ],
@@ -393,32 +415,52 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
               ],
             ),
           ],
-          const SizedBox(height: AppTokens.spaceSm),
+          const SizedBox(height: 7),
           Text(
             '${cropped ? '裁剪后' : '原图'} ${base.width} × ${base.height}'
             ' → 目标 ${target.width} × ${target.height}'
             ' · ${scaleLabel(base, target.width, target.height)}',
-            style: theme.textTheme.bodySmall,
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: AppTokens.ink3,
+            ),
           ),
           for (final hint in hints)
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceXs),
               child: Text(
                 hint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: AppTokens.danger,
                 ),
               ),
             ),
-          const SizedBox(height: AppTokens.spaceSm),
-          GradientButton.icon(
-            onPressed: _goExport,
-            icon: const Icon(Icons.arrow_forward),
-            label: const Text('下一步：导出'),
-          ),
         ],
       ),
     );
+  }
+
+  /// 页脚（设计稿 .shot-footer）：重选 + 导出，重选有二次确认。
+  Widget _buildFooter() {
+    return AppFooterBar(
+      onReselect: () => _confirmReselect(),
+      onExport: _goExport,
+    );
+  }
+
+  /// 重选二次确认（设计稿 confirm-dialog）：确认后清空当前会话回到空态。
+  Future<void> _confirmReselect() async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      icon: LineIcon.resize,
+      title: '重新选择图片？',
+      message: '当前已选图片与编辑内容将被清除',
+      confirmLabel: '确定重选',
+    );
+    if (confirmed && mounted) _controller.reset();
   }
 }
 
@@ -457,12 +499,101 @@ class _EmptyView extends StatelessWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) => AppEmptyState(
-    icon: Icons.image_outlined,
-    message: '尚未选择图片',
-    actionLabel: '选择图片',
-    onAction: onPick,
-  );
+  Widget build(BuildContext context) {
+    // 设计稿（resize.html 状态 A）：画布居中正方形虚线选图框 + 参数面板 + 导出。
+    // 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
+    return Column(
+      children: [
+        Expanded(
+          child: Container(
+            color: AppTokens.pageBg,
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
+            alignment: Alignment.center,
+            // 正方形圆角虚线框：无底色，尽可能撑满画布，中央加号 + 引导文案
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: AppPickEmpty(
+                message: '选择一张图片调整尺寸',
+                onTap: onPick,
+              ),
+            ),
+          ),
+        ),
+        const PickBlockTap(child: _DisabledPanel()),
+        PickBlockTap(child: AppFooterBar(onExport: () {})),
+      ],
+    );
+  }
+}
+
+/// 空态面板：控件按正常样式渲染，点按由外层 PickBlockTap 统一 toast 拦截。
+class _DisabledPanel extends StatelessWidget {
+  const _DisabledPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppSegmented<ResizeMode>(
+            segments: [
+              for (final mode in ResizeMode.values)
+                (value: mode, label: mode.label),
+            ],
+            selected: ResizeMode.stretch,
+            bordered: true,
+          ),
+          const SizedBox(height: 11),
+          const Text(
+            '不保持比例，强制拉伸填满目标尺寸',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: AppTokens.ink3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(
+                child: AppTextField(
+                  label: '宽（px）',
+                  labelOutside: true,
+                  initialValue: '0',
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
+                child: Text(
+                  '×',
+                  style: TextStyle(fontSize: 13, color: AppTokens.ink4),
+                ),
+              ),
+              const Expanded(
+                child: AppTextField(
+                  label: '高（px）',
+                  labelOutside: true,
+                  initialValue: '0',
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceXs),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.link, color: AppTokens.ink2),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const LineDraw(LineIcon.reset, size: 22, color: AppTokens.ink2),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BusyView extends StatelessWidget {

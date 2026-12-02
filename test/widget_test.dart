@@ -19,6 +19,7 @@ import 'package:image_format_factory/core/platform/capabilities.dart';
 import 'package:image_format_factory/features/editor/editor_controller.dart';
 import 'package:image_format_factory/services/file/export_service.dart';
 import 'package:image_format_factory/services/file/import_service.dart';
+import 'package:image_format_factory/ui/components.dart';
 
 /// 导入/解码替身：返回一张 4×4 的假图，避免测试依赖真实文件选择器与解码。
 class _FakeImportService extends ImportService {
@@ -170,11 +171,28 @@ Future<void> _bootHome(
   await tester.pumpAndSettle();
 }
 
-/// 首页选图进入可编辑态，功能入口才可用（PRD 九.5）。
-Future<void> _importImage(WidgetTester tester) async {
-  await tester.tap(find.text('选择文件'));
+/// 从首页进入功能页并在页内选图（数据隔离：各功能页独立会话，设计规范 08 节）。
+///
+/// 裁剪页已按设计稿改为「选择一张图片…」空态卡；其余页迁移完成前仍是
+/// 旧「选择图片」按钮，全部页面迁移后删除回退。
+Future<void> _enterFeature(WidgetTester tester, String entry) async {
+  await tester.tap(find.text(entry));
+  await tester.pumpAndSettle();
+  final pick = find.textContaining('选择一张图片');
+  if (tester.any(pick)) {
+    await tester.tap(pick.first);
+  } else {
+    await tester.tap(find.text('选择图片'));
+  }
   await tester.pumpAndSettle();
 }
+
+/// 功能页面板输入框锚点：设计稿标签在输入框上方（labelOutside），
+/// 需从 AppTextField 向下定位内部 TextField（裁剪/尺寸页共用）。
+Finder _field(String label) => find.descendant(
+  of: find.widgetWithText(AppTextField, label),
+  matching: find.byType(TextField),
+);
 
 void main() {
   testWidgets('首页渲染：标题与功能入口可见', (tester) async {
@@ -188,35 +206,49 @@ void main() {
     expect(find.text('标注与打码'), findsOneWidget);
   });
 
-  testWidgets('未导入图片时功能入口不可点击', (tester) async {
+  testWidgets('首页无导入卡：功能入口始终可点，未选图显示空态', (tester) async {
     await _bootHome(tester);
 
-    // 未导入 → 入口置灰，点击不跳转，不会出现导出参数面板。
+    // 首页纯入口（设计规范 08 节）：不需要先导入即可进入功能页
     await tester.tap(find.text('格式转换'));
     await tester.pumpAndSettle();
-    expect(find.text('输出格式'), findsNothing);
+    expect(find.text('选择一张图片转换格式'), findsOneWidget);
   });
 
-  testWidgets('首页导入卡：显示缩略图，可移除图片', (tester) async {
+  testWidgets('空态点按面板控件：中央轻提示先选图，而不是无响应', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    expect(find.byType(Image), findsOneWidget);
-    final remove = find.byIcon(Icons.delete_outline);
-    expect(remove, findsOneWidget);
-    await tester.tap(remove);
+    await tester.tap(find.text('格式转换'));
     await tester.pumpAndSettle();
 
+    // 空态面板的格式 chip 点击 → bot_toast 居中轻提示拦截
+    // chip 子树按设计忽略了指针，tap 落在外层拦截区域上，属预期，关掉警告
+    await tester.tap(find.text('PNG'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('请先选择一张图片'), findsOneWidget);
+
+    // 等轻提示自动消失的计时器走完，避免测试结束时残留挂起定时器
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('数据隔离：裁剪页选图后，尺寸与比例页仍是空态', (tester) async {
+    await _bootHome(tester);
+    await _enterFeature(tester, '裁剪');
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('尺寸与比例'));
+    await tester.pumpAndSettle();
+
+    // 在 A 功能选的图不带入 B 功能（设计规范 08 节）
+    expect(find.text('选择一张图片调整尺寸'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
-    expect(find.text('选择文件'), findsOneWidget);
-    expect(find.text('输出格式'), findsNothing);
   });
 
   testWidgets('格式转换入口进入导出参数面板', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     expect(find.text('格式转换'), findsOneWidget);
@@ -228,8 +260,7 @@ void main() {
   testWidgets('导出面板：重复点击当前格式不重复估算体积，切换格式才重算', (tester) async {
     final encode = _CountingEstimateService();
     await _bootHome(tester, encodeService: encode);
-    await _importImage(tester);
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     final baseline = encode.calls;
@@ -246,9 +277,7 @@ void main() {
 
   testWidgets('图片压缩入口进入同一导出面板', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('图片压缩'));
+    await _enterFeature(tester, '图片压缩');
     await tester.pumpAndSettle();
 
     // 两个入口共用同一面板：参数同屏、一次编码（PRD 五.6）
@@ -258,9 +287,7 @@ void main() {
 
   testWidgets('导出面板：ICO 尺寸超过原图较短边的项置灰', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     await tester.tap(find.text('ICO'));
     await tester.pumpAndSettle();
@@ -281,9 +308,7 @@ void main() {
 
   testWidgets('导出面板：ICO 说明看图软件只显示一张是查看器行为', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     await tester.tap(find.text('ICO'));
     await tester.pumpAndSettle();
@@ -295,9 +320,7 @@ void main() {
 
   testWidgets('裁剪页：可编辑态展示预览图与原图尺寸', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsOneWidget);
@@ -309,9 +332,7 @@ void main() {
 
   testWidgets('裁剪页：默认全选整图，展示选区坐标与导出入口', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     // 默认全选：面板右上角显示选区尺寸，下方显示原图坐标
@@ -322,9 +343,7 @@ void main() {
 
   testWidgets('裁剪页：切到圆形后非 1:1 比例置灰', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
     await tester.tap(find.text('圆形'));
     await tester.pumpAndSettle();
@@ -338,13 +357,11 @@ void main() {
       find.widgetWithText(ChoiceChip, '1:1'),
     );
     expect(chip11.onSelected, isNotNull);
-    expect(find.text('圆形选区输出方形画布，圆外填充透明'), findsOneWidget);
   });
 
   testWidgets('裁剪页：常用比例齐全，尺寸输入失焦后钳制到原图边界', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     for (final label in [
@@ -364,7 +381,7 @@ void main() {
       expect(find.widgetWithText(ChoiceChip, label), findsOneWidget);
     }
 
-    final widthField = find.widgetWithText(TextField, '选区宽度');
+    final widthField = _field('选区宽度');
     await tester.enterText(widthField, '9999');
     await tester.pump();
     // 点面板外让输入框失焦，超限文本应被钳制回原图宽度
@@ -376,8 +393,7 @@ void main() {
 
   testWidgets('裁剪页：画布四周留白，切换形状/比例不改变图片显示尺寸', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     final image = find.byType(Image);
@@ -405,8 +421,7 @@ void main() {
 
   testWidgets('裁剪页：单指拖动不会把图片拖出留白区', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     final canvas = find.byKey(const ValueKey('cropCanvas'));
@@ -428,8 +443,7 @@ void main() {
 
   testWidgets('裁剪页：拖动手柄按累计位移线性缩放，不会越拖越快地暴涨', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     // 默认全选，左上手柄就落在图片左上角；先越过 touch slop，再逐帧累加位移。
@@ -445,10 +459,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final width = int.parse(
-      tester
-          .widget<TextField>(find.widgetWithText(TextField, '选区宽度'))
-          .controller!
-          .text,
+      tester.widget<TextField>(_field('选区宽度')).controller!.text,
     );
     // 旧实现每帧都在已改写的 frameSize 上重复累加整段位移，会瞬间缩到下限。
     expect(width, greaterThan(300), reason: '小幅拖动手柄不应让框尺寸暴跌');
@@ -457,14 +468,12 @@ void main() {
 
   testWidgets('裁剪页：下一步进入导出面板，并提示已裁剪', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     // 缩小选区后再进导出，导出面板应显式告知内容已被裁剪
-    await tester.enterText(find.widgetWithText(TextField, '选区宽度'), '2');
-    await tester.enterText(find.widgetWithText(TextField, '选区高度'), '2');
+    await tester.enterText(_field('选区宽度'), '2');
+    await tester.enterText(_field('选区高度'), '2');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
@@ -478,9 +487,7 @@ void main() {
 
   testWidgets('导出面板：PNG 显示压缩级别与调色板开关', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     // 源格式 PNG → 默认目标 PNG，直接显示 PNG 参数（PRD 五.2）
@@ -496,9 +503,7 @@ void main() {
 
   testWidgets('导出面板：半透明源禁用调色板压缩并说明原因', (tester) async {
     await _bootHome(tester, hasSemiTransparent: true);
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     final palette = tester.widget<SwitchListTile>(
@@ -510,9 +515,7 @@ void main() {
 
   testWidgets('导出面板：JPEG 显示色度抽样，默认 4:2:0', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     await tester.tap(find.text('JPEG'));
     await tester.pumpAndSettle();
@@ -526,9 +529,7 @@ void main() {
 
   testWidgets('导出面板：WebP 显示质量滑块，无色度抽样', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebP'));
     await tester.pumpAndSettle();
@@ -541,21 +542,17 @@ void main() {
 
   testWidgets('尺寸页：展示原图与目标尺寸，默认不缩放', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
     expect(find.textContaining('原图 400 × 300'), findsOneWidget);
     expect(find.textContaining('目标 400 × 300'), findsOneWidget);
-    expect(find.text('下一步：导出'), findsOneWidget);
+    expect(find.text('导出'), findsOneWidget);
   });
 
   testWidgets('尺寸页：留白底色只在 contain 模式出现', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
     // 默认拉伸填充：不产生留白，因此没有底色选项
@@ -570,13 +567,11 @@ void main() {
 
   testWidgets('尺寸页：超过 4 倍放大被钳制并提示', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
     // 400×300 的单边上限为 1600×1200
-    await tester.enterText(find.widgetWithText(TextField, '宽（px）'), '2000');
+    await tester.enterText(_field('宽（px）'), '2000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
@@ -586,15 +581,13 @@ void main() {
 
   testWidgets('尺寸页：下一步进入导出面板并提示已调整', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '宽（px）'), '200');
+    await tester.enterText(_field('宽（px）'), '200');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('下一步：导出'));
+    await tester.tap(find.text('导出'));
     await tester.pumpAndSettle();
 
     expect(find.text('输出格式'), findsOneWidget);
@@ -604,24 +597,24 @@ void main() {
 
   // ---------- S5 快捷键与无障碍（PRD 九.6） ----------
 
-  testWidgets('快捷键：Ctrl+O 触发导入', (tester) async {
+  testWidgets('快捷键：Ctrl+O 在功能页内选图，首页不响应', (tester) async {
     await _bootHome(tester);
+    await tester.tap(find.text('裁剪'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择一张图片开始裁剪'), findsOneWidget);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
 
-    // 导入成功后功能入口才可用：能进面板即说明导入已发生
-    await tester.tap(find.text('格式转换'));
-    await tester.pumpAndSettle();
-    expect(find.text('输出格式'), findsOneWidget);
+    // 裁剪页内触发选图：进入可编辑态
+    expect(find.byType(Image), findsOneWidget);
   });
 
   testWidgets('快捷键：Esc 返回上一页', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     expect(find.text('输出格式'), findsOneWidget);
 
@@ -635,8 +628,7 @@ void main() {
   testWidgets('快捷键：Ctrl+S 直接导出', (tester) async {
     final encode = _RecordingEncodeService();
     await _bootHome(tester, encodeService: encode);
-    await _importImage(tester);
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -651,13 +643,12 @@ void main() {
 
   testWidgets('裁剪页：方向键微调选区，Shift 步长为 10', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     // 先缩到 2×2，默认居中于 (1,1)
-    await tester.enterText(find.widgetWithText(TextField, '选区宽度'), '2');
-    await tester.enterText(find.widgetWithText(TextField, '选区高度'), '2');
+    await tester.enterText(_field('选区宽度'), '2');
+    await tester.enterText(_field('选区高度'), '2');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.textContaining('选区左上角 x 1, y 1'), findsOneWidget);
@@ -681,8 +672,7 @@ void main() {
 
   testWidgets('裁剪页：画布提供无障碍选区描述', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-    await tester.tap(find.text('裁剪'));
+    await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('cropCanvas')), findsOneWidget);
@@ -722,36 +712,26 @@ void main() {
 
   // ---------- S8 全流程验收（PRD 十一、十五章） ----------
 
-  testWidgets('全流程：导入 → 裁剪 → 改尺寸 → 导出，一次编码携带全部参数', (tester) async {
+  testWidgets('全流程：裁剪会话内裁剪 → 导出，一次编码携带裁剪参数', (tester) async {
     final encode = _RecordingEncodeService();
     await _bootHome(
       tester,
       size: const ImageDimensions(800, 600),
       encodeService: encode,
     );
-    await _importImage(tester);
+    await _enterFeature(tester, '裁剪');
 
     // 1) 裁剪到 400×300：以原图中心为锚点，落点 x=200 y=150
-    await tester.tap(find.text('裁剪'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '选区宽度'), '400');
-    await tester.enterText(find.widgetWithText(TextField, '选区高度'), '300');
+    await tester.enterText(_field('选区宽度'), '400');
+    await tester.enterText(_field('选区高度'), '300');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.textContaining('选区左上角 x 200, y 150'), findsOneWidget);
 
-    // 2) 回首页进尺寸页，改为 200×150（比例锁默认开启，宽度联动高度）
-    // 中文界面下 pageBack() 找不到 'Back' 提示语，直接点 AppBar 返回键
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('尺寸与比例'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '宽（px）'), '200');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    // 3) 导出：裁剪 + 缩放必须在同一次编码请求内（PRD 五.6 一次编码）
-    await tester.tap(find.text('下一步：导出'));
+    // 2) 导出：数据隔离后裁剪会话独立导出（设计规范 08 节），
+    //    裁剪参数在同一次编码请求内（PRD 五.6 一次编码）
+    await tester.tap(find.text('导出'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导出 PNG'));
     await tester.pumpAndSettle();
@@ -763,19 +743,20 @@ void main() {
     expect(request.crop?.y, 150);
     expect(request.crop?.width, 400);
     expect(request.crop?.height, 300);
-    expect(request.resize?.width, 200);
-    expect(request.resize?.height, 150);
   });
 
   testWidgets('导入：能力矩阵之外的格式提示不支持而非文件损坏', (tester) async {
     await _bootHome(tester);
+    await tester.tap(find.text('裁剪'));
+    await tester.pumpAndSettle();
 
-    // 拖拽路径可绕过选择器的扩展名过滤，SVG 能被探测但无光栅化能力
+    // 拖拽路径可绕过选择器的扩展名过滤，SVG 能被探测但无光栅化能力；
+    // 直接注入裁剪会话（等价于拖拽落地）
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     await container
-        .read(editorControllerProvider.notifier)
+        .read(editorControllerProvider(EditorFeature.crop).notifier)
         .loadImport(
           ImportResult(
             fileName: 'a.svg',
@@ -796,16 +777,15 @@ void main() {
 
   testWidgets('尺寸页：锁定关闭再打开后，改宽仍联动高度', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
     String fieldText(String label) => tester
-        .widget<TextField>(find.widgetWithText(TextField, label))
+        .widget<TextField>(_field(label))
         .controller!
         .text;
 
-    final widthField = find.widgetWithText(TextField, '宽（px）');
+    final widthField = _field('宽（px）');
     final lock = find.byIcon(Icons.link);
 
     // 默认锁定（原图 4:3）：400 → 300
@@ -831,39 +811,9 @@ void main() {
     expect(fieldText('高（px）'), '300');
   });
 
-  testWidgets('尺寸页：裁剪后基准改为选区尺寸，锁定跟随裁剪比例', (tester) async {
-    await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-
-    // 裁成 200×200（原图 400×300，自由比例）
-    await tester.tap(find.text('裁剪'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '选区宽度'), '200');
-    await tester.enterText(find.widgetWithText(TextField, '选区高度'), '200');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('选区左上角 x 100, y 50'), findsOneWidget);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('尺寸与比例'));
-    await tester.pumpAndSettle();
-
-    String fieldText(String label) => tester
-        .widget<TextField>(find.widgetWithText(TextField, label))
-        .controller!
-        .text;
-
-    // 基准是选区尺寸而不是原图 400×300
-    expect(find.textContaining('裁剪后 200 × 200'), findsOneWidget);
-    expect(fieldText('宽（px）'), '200');
-    expect(fieldText('高（px）'), '200');
-
-    // 锁定比例取 1:1，改宽 100 → 高 100（若仍按原图 4:3 会是 75）
-    await tester.enterText(find.widgetWithText(TextField, '宽（px）'), '100');
-    await tester.pumpAndSettle();
-    expect(fieldText('高（px）'), '100');
-  });
+  // 数据隔离后（设计规范 08 节）裁剪与尺寸是两个独立会话，
+  // 「裁剪基准传导到尺寸页」的旧流程已移除；resizeBase 随裁剪收紧的
+  // 逻辑由 editor_controller_test 的「裁剪后缩放基准改为选区尺寸」覆盖。
 
   testWidgets('M3：首页批量入口进入批量处理页，未选图时展示能力描述', (tester) async {
     await _bootHome(tester);
@@ -879,16 +829,15 @@ void main() {
 
   testWidgets('尺寸页：重新打开锁定后，当前尺寸立即对齐锁定比例', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(400, 300));
-    await _importImage(tester);
-    await tester.tap(find.text('尺寸与比例'));
+    await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
     String fieldText(String label) => tester
-        .widget<TextField>(find.widgetWithText(TextField, label))
+        .widget<TextField>(_field(label))
         .controller!
         .text;
 
-    final widthField = find.widgetWithText(TextField, '宽（px）');
+    final widthField = _field('宽（px）');
     final lock = find.byIcon(Icons.link);
 
     // 解锁后把宽拉到 800，高留在 300（画面严重拉扁）
@@ -906,9 +855,7 @@ void main() {
 
   testWidgets('标注页：切换工具、拖拽创建、撤销重做', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('annotateCanvas')), findsOneWidget);
@@ -985,8 +932,7 @@ void main() {
 
   testWidgets('标注页：工具点一次激活，再点一次取消高亮回到选择态', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     ChoiceChip chip(String label) =>
@@ -1013,15 +959,14 @@ void main() {
 
   testWidgets('标注页：删除选中标注按钮随选中态启用并删除', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
     Finder deleteFinder() =>
         find.byWidgetPredicate((w) => w is IconButton && w.tooltip == '删除');
 
@@ -1058,9 +1003,7 @@ void main() {
 
   testWidgets('标注页：涂抹打码工具可拖拽创建并进入属性条', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ChoiceChip, '涂抹打码'));
@@ -1080,16 +1023,15 @@ void main() {
 
   testWidgets('标注页：整图模糊滑块可调且数值实时反映', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(128, 128));
-    await _importImage(tester);
-
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     expect(find.text('整图模糊'), findsOneWidget);
     final slider = find.byType(Slider);
     expect(slider, findsOneWidget, reason: '无选中标注时只有整图模糊一个滑块');
-    // 拖到最右 → 显示 100
-    await tester.drag(slider, const Offset(300, 0));
+    // 拖到最右 → 显示 100（滑块满宽，按实际宽度算拖拽量）
+    final rect = tester.getRect(slider);
+    await tester.drag(slider, Offset(rect.width / 2 + 20, 0));
     await tester.pumpAndSettle();
     expect(find.text('100'), findsWidgets);
   });
@@ -1097,8 +1039,7 @@ void main() {
   testWidgets('标注页：长图默认按宽度铺满，可切换回适应视图', (tester) async {
     // 高/宽 = 6，属于长图：默认 width 模式（顶对齐、可上下拖）
     await _bootHome(tester, size: const ImageDimensions(200, 1200));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('annotateCanvas')), findsOneWidget);
@@ -1114,15 +1055,14 @@ void main() {
 
   testWidgets('标注页：点按放码头像块/昵称条生成预设尺寸马赛克，命中已有块不再新建', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(512, 512));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
     final center = tester.getCenter(
       find.byKey(const ValueKey('annotateCanvas')),
     );
@@ -1165,15 +1105,14 @@ void main() {
 
   testWidgets('标注页：选中标注后拖动右下手柄可改变尺寸', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(512, 512));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     // 矩形工具拖出一个框，落块后自动选中
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
@@ -1185,7 +1124,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(anns().length, 1);
     final before = anns().last;
-    expect(container.read(editorControllerProvider).selectedAnnotation, 0);
+    expect(
+      container
+          .read(editorControllerProvider(EditorFeature.annotate))
+          .selectedAnnotation,
+      0,
+    );
 
     // 再点一次矩形退出激活（无「选择」按钮后靠此回到选择态），
     // 命中优先逻辑应保证退出后仍能拖已有标注的手柄
@@ -1203,15 +1147,14 @@ void main() {
 
   testWidgets('标注页：圆的手柄落在右极点，拖动等比放大且保持正圆', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(512, 512));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '圆形'));
     await tester.pumpAndSettle();
@@ -1256,8 +1199,7 @@ void main() {
 
   testWidgets('标注页：按住空格拖动只平移视图，不新建标注', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(200, 1200));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     // 选矩形工具（不带空格时会创建），再按住空格拖动画布
@@ -1285,15 +1227,14 @@ void main() {
 
   testWidgets('标注页：文字工具弹窗输入文案后放置，可再次编辑', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
     await tester.pumpAndSettle();
@@ -1333,15 +1274,14 @@ void main() {
 
   testWidgets('标注页：滑块连续拖动只产生一次撤销', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     // 先画一个矩形并选中
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
@@ -1374,15 +1314,14 @@ void main() {
 
   testWidgets('标注页：轻点文字本体弹编辑窗可改内容，拖动只定位不弹窗', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     // 文字工具创建一条文字（工具保持为文字，不切回选择）
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
@@ -1415,7 +1354,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('编辑文字标注'), findsOneWidget, reason: '轻点文字应弹编辑窗');
     expect(
-      container.read(editorControllerProvider).selectedAnnotation,
+      container
+          .read(editorControllerProvider(EditorFeature.annotate))
+          .selectedAnnotation,
       0,
       reason: '点文字本体应选中它',
     );
@@ -1442,15 +1383,14 @@ void main() {
 
   testWidgets('标注页：文字四角手柄等比缩放，字号随框同步变化', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
     await tester.pumpAndSettle();
@@ -1494,15 +1434,14 @@ void main() {
 
   testWidgets('标注页：昵称条预设宽高比为 70:28', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(512, 512));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '昵称条'));
     await tester.pumpAndSettle();
@@ -1524,11 +1463,10 @@ void main() {
 
   testWidgets('标注页：底部导出按钮进入导出面板', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
-    final export = find.text('下一步：导出');
+    final export = find.text('导出');
     expect(export, findsOneWidget);
     await tester.tap(export);
     await tester.pumpAndSettle();
@@ -1537,15 +1475,14 @@ void main() {
 
   testWidgets('标注页：属性条颜色弹窗用色块而不是十六进制串', (tester) async {
     await _bootHome(tester, size: const ImageDimensions(256, 256));
-    await _importImage(tester);
-    await tester.tap(find.text('标注与打码'));
+    await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
     List<Annotation> anns() =>
-        container.read(editorControllerProvider).annotations;
+        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
     await tester.pumpAndSettle();
@@ -1587,8 +1524,7 @@ void main() {
       ),
       encodeService: encode,
     );
-    await _importImage(tester);
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
     final toggle = find.widgetWithText(SwitchListTile, '导出为动图');
@@ -1605,8 +1541,7 @@ void main() {
 
   testWidgets('导出面板：静态源不显示 GIF 动图开关', (tester) async {
     await _bootHome(tester);
-    await _importImage(tester);
-    await tester.tap(find.text('格式转换'));
+    await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
     expect(find.widgetWithText(SwitchListTile, '导出为动图'), findsNothing);
   });

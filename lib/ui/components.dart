@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_tokens.dart';
+import 'line_icon.dart';
 
 /// 按压缩放：统一所有可点击元素的按压反馈（设计稿 :active scale）。
 class PressScale extends StatefulWidget {
@@ -233,43 +236,6 @@ class AppPanel extends StatelessWidget {
   }
 }
 
-/// 统一空态：图标 + 引导文案 + 主按钮。
-class AppEmptyState extends StatelessWidget {
-  const AppEmptyState({
-    super.key,
-    required this.icon,
-    required this.message,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final IconData icon;
-  final String message;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 56, color: AppTokens.ink4),
-          const SizedBox(height: AppTokens.spaceLg),
-          Text(message),
-          const SizedBox(height: AppTokens.spaceLg),
-          GradientButton.icon(
-            onPressed: onAction,
-            icon: const Icon(Icons.file_open),
-            label: Text(actionLabel),
-            expanded: false,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 统一处理中态：线性进度 + 阶段文案，不使用无限旋转指示器。
 class AppBusyState extends StatelessWidget {
   const AppBusyState({super.key, required this.label, this.value});
@@ -288,6 +254,32 @@ class AppBusyState extends StatelessWidget {
           Text(label),
         ],
       ),
+    );
+  }
+}
+
+/// 空态点按拦截：功能页未选图时，点按面板里的按钮 / 配置控件统一提示，
+/// 而不是禁用后毫无响应。屏幕中央轻提示（bot_toast 纯 Dart Overlay 实现）。
+void showPickImageToast(BuildContext context) {
+  BotToast.showText(
+    text: '请先选择一张图片',
+    align: Alignment.center,
+    duration: const Duration(milliseconds: 1500),
+  );
+}
+
+/// 空态拦截包装：子树整体忽略指针（禁用控件内的 PressScale 等手势识别器
+/// 不再抢占点击），点按该区域统一触发「请先选择一张图片」toast。
+class PickBlockTap extends StatelessWidget {
+  const PickBlockTap({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showPickImageToast(context),
+      child: IgnorePointer(child: child),
     );
   }
 }
@@ -526,6 +518,7 @@ class AppTextField extends StatefulWidget {
     this.maxLength,
     this.prefixIcon,
     this.suffixIcon,
+    this.labelOutside = false,
   }) : assert(
           controller == null || initialValue == null,
           'controller 与 initialValue 不能同时提供',
@@ -549,6 +542,9 @@ class AppTextField extends StatefulWidget {
   final int? maxLength;
   final Widget? prefixIcon;
   final Widget? suffixIcon;
+
+  /// 标签置于输入框上方（设计稿 .field label），false 时沿用 labelText 浮动标签。
+  final bool labelOutside;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -606,7 +602,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    final field = TextField(
       controller: _controller,
       focusNode: _focus,
       autofocus: widget.autofocus,
@@ -619,7 +615,7 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: widget.maxLines,
       maxLength: widget.maxLength,
       decoration: InputDecoration(
-        labelText: widget.label,
+        labelText: widget.labelOutside ? null : widget.label,
         hintText: widget.hint,
         isDense: widget.dense,
         prefixIcon: widget.prefixIcon,
@@ -629,13 +625,32 @@ class _AppTextFieldState extends State<AppTextField> {
       // 页面再通过 onUnfocused 做提交/钳制，不再出现「焦点粘住」。
       onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
     );
+    if (!widget.labelOutside) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight(560),
+            letterSpacing: 0.2,
+            color: AppTokens.ink3,
+          ),
+        ),
+        const SizedBox(height: AppTokens.spaceSm),
+        field,
+      ],
+    );
   }
 }
 
 /// 统一选择字段：标签在输入框上方，选中值独占一行显示框。
 ///
-/// 不用 InputDecoration.labelText 承载「目标格式」这类长标签，避免下拉菜单
-/// 展开后和浮动标签、选中值互相遮挡。
+/// 菜单用 PopupMenuButton + `PopupMenuPosition.under` 实现：
+/// 菜单顶部对齐按钮底部，始终向下展开（DropdownButton 的菜单按
+/// 「选中项对齐按钮」定位，无法做到这一点）。
 class AppSelectField<T> extends StatelessWidget {
   const AppSelectField({
     super.key,
@@ -655,6 +670,7 @@ class AppSelectField<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final current = items.where((item) => item.value == value).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -675,24 +691,50 @@ class AppSelectField<T> extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTokens.radiusSm - 1),
             border: Border.all(color: AppTokens.lineStrong),
           ),
-          child: DropdownButton<T>(
-            value: value,
-            items: items,
-            onChanged: enabled ? onChanged : null,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            borderRadius: BorderRadius.circular(AppTokens.radiusSm - 1),
-            menuMaxHeight: 280,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.spaceMd + 1,
-              vertical: AppTokens.spaceMd - 2,
+          child: PopupMenuButton<T>(
+            position: PopupMenuPosition.under,
+            enabled: enabled,
+            initialValue: value,
+            onSelected: onChanged,
+            constraints: const BoxConstraints(minWidth: 220),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTokens.radiusSm),
             ),
-            icon: const Icon(
-              Icons.expand_more,
-              size: 18,
-              color: AppTokens.ink3,
+            color: Colors.white,
+            itemBuilder: (context) => [
+              for (final item in items)
+                PopupMenuItem<T>(
+                  value: item.value,
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Expanded(child: item.child),
+                      if (item.value == value)
+                        const Icon(
+                          Icons.check,
+                          size: 16,
+                          color: AppTokens.brandPurple,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.spaceMd + 1,
+                vertical: AppTokens.spaceSm + 2,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: current?.child ?? const SizedBox.shrink()),
+                  const Icon(
+                    Icons.expand_more,
+                    size: 18,
+                    color: AppTokens.ink3,
+                  ),
+                ],
+              ),
             ),
-            style: theme.textTheme.bodyMedium,
           ),
         ),
       ],
@@ -756,4 +798,440 @@ class AppChoiceChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 统一分段选择器（设计稿 .seg / .shot-panel .seg）。
+///
+/// 滑块式交互：选中态紫色圆角滑块在段间平滑滑动，而非点击直接变色。
+///
+/// [bordered] 为工具面板内的白底描边变体；[onChanged] 为 null 时整体只读，
+/// 但选中项仍按设计稿显示激活样式（空态面板如此）。
+class AppSegmented<T> extends StatelessWidget {
+  const AppSegmented({
+    super.key,
+    required this.segments,
+    required this.selected,
+    this.onChanged,
+    this.bordered = false,
+  });
+
+  final List<({T value, String label})> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+  final bool bordered;
+
+  @override
+  Widget build(BuildContext context) {
+    // selected 不在 segments 里时（理论不会发生）回落到第一段
+    final activeIndex = math.max(
+      0,
+      segments.indexWhere((segment) => segment.value == selected),
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: bordered ? AppTokens.surface1 : AppTokens.surface3,
+        borderRadius: BorderRadius.circular(bordered ? 11 : 12),
+        border: bordered ? Border.all(color: AppTokens.lineStrong) : null,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 滑块宽度 = 内区宽 / 段数；随选中索引平滑滑动
+          final thumbWidth = (constraints.maxWidth - 6) / segments.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: AppTokens.durationBase,
+                curve: AppTokens.ease,
+                left: activeIndex * thumbWidth,
+                top: 0,
+                bottom: 0,
+                width: thumbWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTokens.brandPurple,
+                    borderRadius: BorderRadius.circular(bordered ? 8 : 9),
+                    boxShadow: AppTokens.shadows,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final segment in segments)
+                    Expanded(
+                      child: _SegmentButton(
+                        label: segment.label,
+                        active: segment.value == selected,
+                        bordered: bordered,
+                        onTap: onChanged == null
+                            ? null
+                            : () => onChanged!(segment.value),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SegmentButton extends StatelessWidget {
+  const _SegmentButton({
+    required this.label,
+    required this.active,
+    required this.bordered,
+    this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final bool bordered;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // 背景滑块由 AppSegmented 的 Stack 统一绘制，这里只负责点击与文字
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: bordered ? 13 : 12.5,
+            fontWeight: active ? const FontWeight(660) : const FontWeight(520),
+            color: active ? Colors.white : AppTokens.ink3,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 统一选图空态（设计稿 .pick-empty）：虚线框 + 渐变加号 + 引导文案。
+///
+/// 桌面端悬停时边框转品牌青并叠加淡渐变；[width]/[height] 由调用方
+/// 按页面布局给定（画布内固定尺寸、卡片内自适应），不传则撑满父级。
+class AppPickEmpty extends StatefulWidget {
+  const AppPickEmpty({
+    super.key,
+    required this.message,
+    this.onTap,
+    this.width,
+    this.height,
+    this.bordered = true,
+  });
+
+  final String message;
+  final VoidCallback? onTap;
+  final double? width;
+  final double? height;
+
+  /// 虚线描边；卡片内嵌时按设计稿去边框（export.html 状态 A border:0）。
+  final bool bordered;
+
+  @override
+  State<AppPickEmpty> createState() => _AppPickEmptyState();
+}
+
+class _AppPickEmptyState extends State<AppPickEmpty> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      cursor: SystemMouseCursors.click,
+      child: PressScale(
+        scale: 0.99,
+        // onTap 的 GestureDetector 必须在 PressScale 内层：
+        // 手势竞技场中最深识别器胜出，放外层会被 PressScale 的按压缩放识别器吞掉
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Container(
+            width: widget.width,
+            height: widget.height,
+            alignment: Alignment.center,
+            // 无底色：只有虚线框本身（选图区放大后白色背景块会喧宾夺主），
+            // 悬停反馈为虚线边框变品牌青
+            child: widget.bordered
+                ? CustomPaint(
+                    // 虚线交给 painter：Flutter 没有原生 dashed border；
+                    // CustomPaint 默认缩到内容尺寸，Center 撑满可用空间
+                    // 让虚线铺满整个框，内容保持居中
+                    painter: _DashedRectPainter(
+                      color: _hover ? AppTokens.brandCyan : AppTokens.lineStrong,
+                    ),
+                    child: Center(child: _content),
+                  )
+                : _content,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 加号 + 引导文案（设计稿 .pick-empty 主体）。
+  Widget get _content => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 58,
+        height: 58,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: const Border(
+            top: BorderSide(color: Color(0x47FFFFFF)),
+          ),
+        ),
+        child: const Center(
+          child: LineDraw(
+            LineIcon.plus,
+            size: 30,
+            color: AppTokens.brandPurple,
+          ),
+        ),
+      ),
+      const SizedBox(height: 9),
+      Flexible(
+        child: Text(
+          widget.message,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 14,
+            height: 1.3,
+            fontWeight: FontWeight(640),
+            color: AppTokens.ink2,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// 虚线描边矩形（设计稿 .pick-empty 的 1.5px dashed 边框，圆角 18）。
+class _DashedRectPainter extends CustomPainter {
+  const _DashedRectPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(AppTokens.radiusMd),
+        ),
+      );
+    // 沿路径按 dash 5 / gap 4 切段绘制
+    for (final metric in path.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final end = math.min(dist + 5, metric.length);
+        canvas.drawPath(metric.extractPath(dist, end), paint);
+        dist = end + 4;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRectPainter old) => old.color != color;
+}
+
+/// 统一描边按钮（设计稿 .btn-outline）：白底 + 品牌紫文字。
+class AppOutlineButton extends StatelessWidget {
+  const AppOutlineButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.expanded = true,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppTokens.spaceLg,
+      vertical: 14,
+    ),
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+  final bool expanded;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return PressScale(
+      child: Material(
+        color: enabled ? AppTokens.surface1 : AppTokens.surface2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+          side: BorderSide(color: enabled ? AppTokens.lineStrong : AppTokens.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: expanded ? double.infinity : null,
+            child: DefaultTextStyle(
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: const FontWeight(650),
+                letterSpacing: 0.2,
+                color: enabled ? AppTokens.brandPurple : AppTokens.ink3,
+              ),
+              child: Padding(padding: padding!, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 功能页页脚（设计稿 .shot-footer）：pageBg 底 + 按钮行。
+///
+/// 编辑态为「重选（32% 描边）+ 导出（渐变）」；空态 [onReselect] 传 null、
+/// [onExport] 传 null 显示禁用导出（设计稿状态 A）。
+class AppFooterBar extends StatelessWidget {
+  const AppFooterBar({super.key, this.onReselect, this.onExport});
+
+  final VoidCallback? onReselect;
+  final VoidCallback? onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final reselect = onReselect;
+    return Container(
+      color: AppTokens.pageBg,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      child: SafeArea(
+        top: false,
+        child: reselect == null
+            ? GradientButton(
+                onPressed: onExport,
+                child: const Text('导出'),
+              )
+            : Row(
+                children: [
+                  // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
+                  Expanded(
+                    flex: 32,
+                    child: AppOutlineButton(
+                      onPressed: reselect,
+                      child: const Text('重选'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 68,
+                    child: GradientButton(
+                      onPressed: onExport,
+                      child: const Text('导出'),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// 统一确认弹窗（设计稿 .confirm-dialog）：渐变图标 + 居中标题/说明 + 取消/确认。
+///
+/// 返回是否点击了确认（点击遮罩或取消均返回 false）。
+Future<bool> showAppConfirmDialog(
+  BuildContext context, {
+  required LineIcon icon,
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = '取消',
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0x7516182B),
+    builder: (context) => AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      contentPadding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: LineDraw(icon, size: 24, color: AppTokens.brandPurple),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: AppTokens.ink1,
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, height: 1.6, color: AppTokens.ink3),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: AppOutlineButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(cancelLabel),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: GradientButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(confirmLabel),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+  return confirmed ?? false;
 }

@@ -130,6 +130,7 @@ ImportResult _pngResult(int w, int h) {
   EncodeResult? Function()? encode,
   String? savePath = '/tmp/out.png',
   void Function(EncodeRequest)? onEncode,
+  EditorFeature feature = EditorFeature.crop,
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -143,7 +144,7 @@ ImportResult _pngResult(int w, int h) {
       exportServiceProvider.overrideWithValue(_FakeExportService(savePath)),
     ],
   );
-  final controller = container.read(editorControllerProvider.notifier);
+  final controller = container.read(editorControllerProvider(feature).notifier);
   return (container, controller);
 }
 

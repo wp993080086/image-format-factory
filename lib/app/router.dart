@@ -1,3 +1,4 @@
+import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +6,7 @@ import '../features/about/about_page.dart';
 import '../features/annotate/annotate_page.dart';
 import '../features/batch/batch_page.dart';
 import '../features/crop/crop_page.dart';
+import '../features/editor/editor_controller.dart';
 import '../features/export/export_page.dart';
 import '../features/home/home_page.dart';
 import '../features/resize/resize_page.dart';
@@ -30,6 +32,8 @@ abstract final class AppRoutes {
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.home,
+    // bot_toast 需要路由观察者感知页面切换（居中轻提示）
+    observers: [BotToastNavigatorObserver()],
     routes: [
       GoRoute(
         path: AppRoutes.home,
@@ -45,7 +49,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.exportPanel,
-        builder: (context, state) => const ExportPage(),
+        builder: (context, state) {
+          // ?from=<feature>：延续来源功能的编辑会话（裁剪/尺寸/标注导出）
+          final from = switch (state.uri.queryParameters['from']) {
+            'crop' => EditorFeature.crop,
+            'resize' => EditorFeature.resize,
+            'annotate' => EditorFeature.annotate,
+            _ => null,
+          };
+          // ?entry=<compress>：首页「图片压缩」入口，标题跟随入口文案
+          final title = state.uri.queryParameters['entry'] == 'compress'
+              ? '图片压缩'
+              : '格式转换';
+          return ExportPage(source: from, title: title);
+        },
       ),
       GoRoute(
         path: AppRoutes.annotate,

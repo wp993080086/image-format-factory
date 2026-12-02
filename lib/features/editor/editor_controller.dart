@@ -17,11 +17,22 @@ import '../../services/image/avif_codec.dart';
 import '../../services/image/heif_decoder.dart';
 import '../editor/editor_state.dart';
 
+/// 功能页标识：数据隔离的单位（设计规范 08 节）。
+///
+/// 各功能图片互不共用——在 A 功能选的图不会带入 B 功能；
+/// 同一功能页内跨页保留（返回后再进入仍是原会话）。
+enum EditorFeature { crop, resize, export, annotate }
+
 /// 功能页状态机控制器（PRD 九.5）。
 ///
-/// 所有功能页（裁切 / 缩放 / 导出）共用同一状态；
-/// 状态由本控制器持有，页面仅按 [EditorState.stage] 分态渲染。
+/// 状态按 [EditorFeature] 隔离，每个功能页一份独立会话；
+/// 页面仅按 [EditorState.stage] 分态渲染。
 class EditorController extends Notifier<EditorState> {
+  EditorController(this.feature);
+
+  /// 本控制器服务的功能页。
+  final EditorFeature feature;
+
   static const _tag = 'EditorController';
 
   @override
@@ -520,6 +531,11 @@ class EditorController extends Notifier<EditorState> {
   }
 }
 
-/// 功能页状态机（PRD 九.5），裁切/缩放/导出三页共用。
+/// 功能页状态机（PRD 九.5），按功能页隔离：每个 [EditorFeature] 一份状态。
+///
+/// family 非 autoDispose：离开页面状态保留，同一功能页再次进入不丢会话；
+/// 隔离边界与「数据不跨功能共享」（设计规范 08 节）一致。
 final editorControllerProvider =
-    NotifierProvider<EditorController, EditorState>(EditorController.new);
+    NotifierProvider.family<EditorController, EditorState, EditorFeature>(
+      (feature) => EditorController(feature),
+    );
