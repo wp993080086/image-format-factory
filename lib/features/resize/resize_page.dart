@@ -9,6 +9,8 @@ import '../../app/router.dart';
 import '../../core/error/app_error.dart';
 import '../../core/image/image_header_probe.dart';
 import '../../core/image/resize_geometry.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -184,7 +186,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
     final aspect = (target.width / target.height).clamp(0.05, 20.0);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppTokens.spaceXxl),
         child: AspectRatio(
           aspectRatio: aspect,
           child: ClipRect(
@@ -291,161 +293,130 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
         '目标尺寸大于${cropped ? '裁剪尺寸' : '原图'}，属于放大，画质会变软',
     ];
 
-    return Material(
-      elevation: 2,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AppPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: SegmentedButton<ResizeMode>(
-                      segments: [
-                        for (final mode in ResizeMode.values)
-                          ButtonSegment(value: mode, label: Text(mode.label)),
-                      ],
-                      selected: {_mode},
-                      onSelectionChanged: (value) => _setMode(value.first),
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(_mode.description, style: theme.textTheme.bodySmall),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Focus(
-                      focusNode: _widthFocus,
-                      onFocusChange: (focused) {
-                        if (!focused) _apply();
-                      },
-                      child: TextField(
-                        controller: _widthCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '宽（px）',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onChanged: _onWidthChanged,
-                        onSubmitted: (_) => _apply(),
-                      ),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('×'),
-                  ),
-                  Expanded(
-                    child: Focus(
-                      focusNode: _heightFocus,
-                      onFocusChange: (focused) {
-                        if (!focused) _apply();
-                      },
-                      child: TextField(
-                        controller: _heightCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '高（px）',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onChanged: _onHeightChanged,
-                        onSubmitted: (_) => _apply(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: _lockRatio ? '已锁定宽高比' : '锁定宽高比',
-                    child: IconButton(
-                      onPressed: _toggleLock,
-                      isSelected: _lockRatio,
-                      icon: const Icon(Icons.link),
-                      selectedIcon: const Icon(Icons.link),
-                      color: _lockRatio
-                          ? theme.colorScheme.primary
-                          : theme.disabledColor,
-                    ),
-                  ),
-                  Tooltip(
-                    message: cropped ? '还原为裁剪尺寸' : '还原原始尺寸',
-                    child: IconButton(
-                      onPressed: () {
-                        _controller.resetResize();
-                        _syncFields(base.width, base.height, force: true);
-                      },
-                      icon: const Icon(Icons.restart_alt),
-                    ),
-                  ),
-                ],
-              ),
-              if (_mode == ResizeMode.contain) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final entry in resizeBackgrounds.entries)
-                      ChoiceChip(
-                        label: Text(entry.key),
-                        visualDensity: VisualDensity.compact,
-                        selected:
-                            _background ==
-                            (entry.value ?? ResizeTarget.transparentBackground),
-                        onSelected: (_) => _setBackground(
-                          entry.value ?? ResizeTarget.transparentBackground,
-                        ),
-                      ),
+              Expanded(
+                child: SegmentedButton<ResizeMode>(
+                  segments: [
+                    for (final mode in ResizeMode.values)
+                      ButtonSegment(value: mode, label: Text(mode.label)),
                   ],
-                ),
-              ],
-              const SizedBox(height: 8),
-              Text(
-                '${cropped ? '裁剪后' : '原图'} ${base.width} × ${base.height}'
-                ' → 目标 ${target.width} × ${target.height}'
-                ' · ${scaleLabel(base, target.width, target.height)}',
-                style: theme.textTheme.bodySmall,
-              ),
-              for (final hint in hints)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    hint,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
+                  selected: {_mode},
+                  onSelectionChanged: (value) => _setMode(value.first),
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
                   ),
-                ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _goExport,
-                  icon: const Icon(Icons.arrow_forward),
-                  label: const Text('下一步：导出'),
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(_mode.description, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppTokens.spaceSm),
+          Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  label: '宽（px）',
+                  controller: _widthCtrl,
+                  focusNode: _widthFocus,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: _onWidthChanged,
+                  onSubmitted: (_) => _apply(),
+                  onUnfocused: _apply,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSm,
+                ),
+                child: Text('×'),
+              ),
+              Expanded(
+                child: AppTextField(
+                  label: '高（px）',
+                  controller: _heightCtrl,
+                  focusNode: _heightFocus,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: _onHeightChanged,
+                  onSubmitted: (_) => _apply(),
+                  onUnfocused: _apply,
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceXs),
+              Tooltip(
+                message: _lockRatio ? '已锁定宽高比' : '锁定宽高比',
+                child: IconButton(
+                  onPressed: _toggleLock,
+                  isSelected: _lockRatio,
+                  icon: const Icon(Icons.link),
+                  selectedIcon: const Icon(Icons.link),
+                  color: _lockRatio ? AppTokens.brandPurple : AppTokens.ink4,
+                ),
+              ),
+              Tooltip(
+                message: cropped ? '还原为裁剪尺寸' : '还原原始尺寸',
+                child: IconButton(
+                  onPressed: () {
+                    _controller.resetResize();
+                    _syncFields(base.width, base.height, force: true);
+                  },
+                  icon: const Icon(Icons.restart_alt),
+                ),
+              ),
+            ],
+          ),
+          if (_mode == ResizeMode.contain) ...[
+            const SizedBox(height: AppTokens.spaceSm),
+            Wrap(
+              spacing: AppTokens.spaceSm,
+              runSpacing: AppTokens.spaceSm,
+              children: [
+                for (final entry in resizeBackgrounds.entries)
+                  AppChoiceChip(
+                    label: entry.key,
+                    selected:
+                        _background ==
+                        (entry.value ?? ResizeTarget.transparentBackground),
+                    onSelected: (_) => _setBackground(
+                      entry.value ?? ResizeTarget.transparentBackground,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(
+            '${cropped ? '裁剪后' : '原图'} ${base.width} × ${base.height}'
+            ' → 目标 ${target.width} × ${target.height}'
+            ' · ${scaleLabel(base, target.width, target.height)}',
+            style: theme.textTheme.bodySmall,
+          ),
+          for (final hint in hints)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceXs),
+              child: Text(
+                hint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          const SizedBox(height: AppTokens.spaceSm),
+          GradientButton.icon(
+            onPressed: _goExport,
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('下一步：导出'),
+          ),
+        ],
       ),
     );
   }
@@ -456,8 +427,8 @@ class _CheckerboardPainter extends CustomPainter {
   const _CheckerboardPainter();
 
   static const _cell = 10.0;
-  static const _light = Color(0xFFFFFFFF);
-  static const _dark = Color(0xFFE6E6E6);
+  static const _light = AppTokens.surface1;
+  static const _dark = AppTokens.surface3;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -486,28 +457,12 @@ class _EmptyView extends StatelessWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.image_outlined,
-            size: 56,
-            color: Theme.of(context).disabledColor,
-          ),
-          const SizedBox(height: 16),
-          const Text('尚未选择图片'),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onPick,
-            icon: const Icon(Icons.file_open),
-            label: const Text('选择图片'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppEmptyState(
+    icon: Icons.image_outlined,
+    message: '尚未选择图片',
+    actionLabel: '选择图片',
+    onAction: onPick,
+  );
 }
 
 class _BusyView extends StatelessWidget {
@@ -516,18 +471,7 @@ class _BusyView extends StatelessWidget {
   final EditorState state;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(width: 240, child: LinearProgressIndicator()),
-          const SizedBox(height: 16),
-          Text(state.phase.label),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBusyState(label: state.phase.label);
 }
 
 class _FailureView extends StatelessWidget {
@@ -542,23 +486,27 @@ class _FailureView extends StatelessWidget {
     final failure = state.failure;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppTokens.spaceXxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline, size: 48, color: scheme.error),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.spaceLg),
             Text(
               failure?.code.code ?? AppErrorCode.corruptedFile.code,
               style: TextStyle(color: scheme.error),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.spaceSm),
             Text(
               failure?.message ?? AppErrorCode.corruptedFile.userMessage,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: onPick, child: const Text('重新选择')),
+            const SizedBox(height: AppTokens.spaceXxl),
+            GradientButton(
+              onPressed: onPick,
+              expanded: false,
+              child: const Text('重新选择'),
+            ),
           ],
         ),
       ),

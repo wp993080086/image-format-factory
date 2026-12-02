@@ -10,6 +10,8 @@ import '../../app/native_licenses.dart';
 import '../../core/di/providers.dart';
 import '../../core/log/app_logger.dart';
 import '../../core/platform/app_platform.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../../services/file/export_service.dart';
 
 /// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志导出。
@@ -61,7 +63,9 @@ class _AboutPageState extends ConsumerState<AboutPage> {
       // 用户取消保存面板：什么都不做，不算失败
       if (result == null) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('诊断日志已保存：${displaySavedPath(result.savedPath)}')),
+        SnackBar(
+          content: Text('诊断日志已保存：${displaySavedPath(result.savedPath)}'),
+        ),
       );
     } catch (e, st) {
       AppLogger.error('导出诊断日志失败', name: 'about', error: e, stackTrace: st);
@@ -78,12 +82,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     try {
       text = await rootBundle.loadString(lib.assetPath);
     } catch (e, st) {
-      AppLogger.error(
-        '读取许可全文失败',
-        name: 'about',
-        error: e,
-        stackTrace: st,
-      );
+      AppLogger.error('读取许可全文失败', name: 'about', error: e, stackTrace: st);
       messenger.showSnackBar(const SnackBar(content: Text('许可文本读取失败')));
       return;
     }
@@ -91,6 +90,11 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          side: const BorderSide(color: AppTokens.line),
+        ),
+        backgroundColor: AppTokens.surface1,
         title: Text('${lib.name} ${lib.version}'),
         content: SizedBox(
           width: 560,
@@ -120,108 +124,140 @@ class _AboutPageState extends ConsumerState<AboutPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
             children: [
-              const Card(
-                child: ListTile(
-                  leading: Icon(Icons.photo_size_select_large),
-                  title: Text(appName),
-                  subtitle: Text('版本 $appVersionLabel'),
+              const AppCard(
+                child: AppListTile(
+                  icon: Icons.photo_size_select_large,
+                  title: appName,
+                  subtitle: '版本 $appVersionLabel',
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('隐私说明', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final point in privacyPoints)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.check,
-                                size: 16,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  point,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('开源许可', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('第三方组件许可'),
-                  subtitle: const Text('Flutter、image、file_selector 等'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: appName,
-                    applicationVersion: appVersionLabel,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: ExpansionTile(
-                  leading: const Icon(Icons.extension_outlined),
-                  title: const Text('原生库许可'),
-                  subtitle: const Text('Windows 端随包分发的编解码库'),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              const SizedBox(height: AppTokens.spaceLg),
+              const SectionLabel('隐私说明'),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final lib in nativeLibraryLicenses)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('${lib.name} ${lib.version}'),
-                        subtitle: Text('${lib.license} · ${lib.purpose}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _showNativeLicense(lib),
+                    for (final point in privacyPoints)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppTokens.spaceSm,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.check,
+                              size: 16,
+                              color: AppTokens.success,
+                            ),
+                            const SizedBox(width: AppTokens.spaceSm),
+                            Expanded(
+                              child: Text(
+                                point,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('诊断日志', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '日志只保存在本机应用目录，最多保留最近 3 次会话、'
-                        '单个会话上限 2MB。遇到问题时可导出发给开发者，'
-                        '导出前请自行确认其中不含敏感路径。',
-                        style: theme.textTheme.bodySmall,
+              const SizedBox(height: AppTokens.spaceLg),
+              const SectionLabel('开源许可'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppTokens.spaceXs,
+                ),
+                child: Column(
+                  children: [
+                    AppListTile(
+                      icon: Icons.description_outlined,
+                      title: '第三方组件许可',
+                      subtitle: 'Flutter、image、file_selector 等',
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: AppTokens.ink4,
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _exporting ? null : _exportDiagnostics,
-                        icon: const Icon(Icons.download_outlined),
-                        label: Text(_exporting ? '正在导出…' : '导出诊断日志'),
+                      divider: true,
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: appName,
+                        applicationVersion: appVersionLabel,
                       ),
-                    ],
-                  ),
+                    ),
+                    Theme(
+                      data: Theme.of(context).copyWith(
+                        dividerColor: AppTokens.line,
+                        listTileTheme: Theme.of(context).listTileTheme.copyWith(
+                          iconColor: AppTokens.brandPurple,
+                          titleTextStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight(620),
+                            color: AppTokens.ink1,
+                          ),
+                          subtitleTextStyle: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppTokens.ink3,
+                          ),
+                        ),
+                      ),
+                      child: ExpansionTile(
+                        leading: const Icon(
+                          Icons.extension_outlined,
+                          size: 20,
+                          color: AppTokens.brandPurple,
+                        ),
+                        title: const Text('原生库许可'),
+                        subtitle: const Text('Windows 端随包分发的编解码库'),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          AppTokens.spaceMd,
+                          0,
+                          AppTokens.spaceMd,
+                          AppTokens.spaceSm,
+                        ),
+                        children: [
+                          for (final lib in nativeLibraryLicenses)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('${lib.name} ${lib.version}'),
+                              subtitle: Text('${lib.license} · ${lib.purpose}'),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                size: 16,
+                                color: AppTokens.ink4,
+                              ),
+                              onTap: () => _showNativeLicense(lib),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppTokens.spaceLg),
+              const SectionLabel('诊断日志'),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '日志只保存在本机应用目录，最多保留最近 3 次会话、'
+                      '单个会话上限 2MB。遇到问题时可导出发给开发者，'
+                      '导出前请自行确认其中不含敏感路径。',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppTokens.spaceMd),
+                    OutlinedButton.icon(
+                      onPressed: _exporting ? null : _exportDiagnostics,
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(_exporting ? '正在导出…' : '导出诊断日志'),
+                    ),
+                  ],
                 ),
               ),
             ],

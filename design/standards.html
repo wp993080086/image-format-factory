@@ -53,6 +53,9 @@
   header.hero{background:var(--brand-gradient);color:#fff;padding:56px 28px 48px;position:relative;overflow:hidden}
   header.hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-120px;top:-160px;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 68%)}
   .hero-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+  .back-link{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:550;opacity:.9;margin-bottom:12px}
+  .back-link:hover{opacity:1}
+  .back-link svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
   .hero h1{font-size:34px;font-weight:700;letter-spacing:.5px}
   .hero p{margin-top:10px;font-size:15px;opacity:.85;max-width:640px}
   .hero .tags{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap}
@@ -142,6 +145,7 @@
 <body>
 <header class="hero">
   <div class="hero-inner">
+    <a class="back-link" href="index.html"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>返回设计稿目录</a>
     <h1>图片格式工厂 · 设计规范</h1>
     <p>统一移动端与桌面端的视觉语言。以鸿蒙 HarmonyOS 色彩分层（基础 / 语义 / 组件 Token）为骨架，叠加项目品牌渐变，形成可落地的 Design Token 体系。</p>
     <div class="tags"><span>品牌渐变主题</span><span>鸿蒙 Token 分层</span><span>线性 SVG 图标</span><span>浅色基线</span></div>
@@ -222,14 +226,31 @@
   </section>
 
   <section>
-    <div class="sec-head"><span class="no">08</span><h2>图标库</h2><span class="desc">24×24 线性描边，stroke 1.8，统一圆角端点</span></div>
+    <div class="sec-head"><span class="no">08</span><h2>选图与数据隔离</h2><span class="desc">首页纯入口 · 功能内独立选图 · 图片不跨功能共享</span></div>
+    <div class="card">
+      <p class="hint" style="margin-top:0">首页只放各功能入口卡片，不再集中导入图片。用户点击功能卡片直接进入对应功能页，在功能页内选择要处理的图片。</p>
+      <table style="margin-top:14px">
+        <thead><tr><th>规则</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>进入即选图</td><td>功能页默认显示图片区「+」引导空态；底部工具栏正常显示但整体不可用（禁用态）。</td></tr>
+          <tr><td>裁剪空态</td><td>比例不可选、默认「自由」，选区尺寸 0 × 0，不显示裁剪框；选图后恢复完整编辑态。</td></tr>
+          <tr><td>数据隔离</td><td>各功能图片互不共用：在 A 功能选的图片不会带入 B 功能，避免误用已编辑内容。</td></tr>
+          <tr><td>多次处理</td><td>用户需连续处理时，先导出当前结果，再在下一功能重新导入，形成明确的数据边界。</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">空态选图组件：1.5px 虚线描边（--line-strong）+ 圆角卡面，居中 58px 渐变淡底「+」图标，主文案 14px/640、副文案 11.5px 三级色；悬停描边转品牌青。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">09</span><h2>图标库</h2><span class="desc">24×24 线性描边，stroke 1.8，统一圆角端点</span></div>
     <div class="card">
       <div class="icon-note">全部图标为内联 SVG，禁用 emoji。线宽 1.8、圆角端点 / 连接，颜色继承 currentColor，项目中用品牌深紫或反色。</div>
       <div class="icon-grid" id="iconGrid"></div>
     </div>
   </section>
 
-  <footer>图片格式工厂 · 设计规范 v1 · 2026-11-30</footer>
+  <footer>图片格式工厂 · 设计规范 v2 · 2026-12-01</footer>
 </div>
 
 <script>

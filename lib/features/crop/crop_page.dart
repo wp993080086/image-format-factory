@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,8 @@ import '../../app/shortcuts.dart';
 import '../../core/error/app_error.dart';
 import '../../core/image/crop_selection.dart';
 import '../../core/image/image_header_probe.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -26,7 +29,10 @@ class CropPage extends ConsumerWidget {
     final state = ref.watch(editorControllerProvider);
     void onPick() => ref.read(editorControllerProvider.notifier).pickAndLoad();
     return Scaffold(
-      appBar: AppBar(title: const Text('裁剪')),
+      appBar: AppBar(
+        title: const Text('裁剪'),
+        leading: BackButton(onPressed: () => context.pop()),
+      ),
       body: switch (state.stage) {
         EditorStage.empty => _EmptyView(onPick: onPick),
         EditorStage.detecting ||
@@ -43,13 +49,10 @@ enum _DragMode {
   /// 无（手势未落在任何可拖区域）。
   none,
 
-  /// 视图缩放/平移。
+  /// 视图缩放/平移：框固定，框内与框外拖动都移动图片。
   view,
 
-  /// 拖拽选区内：整体平移选区。
-  move,
-
-  /// 拖拽手柄：调整选区大小。
+  /// 拖拽手柄：调整固定框大小。
   resize,
 }
 
@@ -69,16 +72,29 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   /// 手柄命中半径（屏幕像素），触控与鼠标取同一值。
   static const _handleHitRadius = 16.0;
 
+  /// 画布四周留白：图片不贴边，边缘手柄也更容易点到。
+  static const _canvasPadding = AppTokens.spaceLg;
+
   /// 视图缩放与平移。
   double _scale = 1;
   Offset _offset = Offset.zero;
 
+  /// 固定裁剪框在画布坐标系里的尺寸；始终居中，不随图片缩放。
+  Size _frameSize = Size.zero;
+  bool _frameInitialized = false;
+
+  /// 最近一次布局得到的画布尺寸，供手势/键盘换算使用。
+  Size _box = Size.zero;
+
   _DragMode _mode = _DragMode.none;
   CropHandle? _handle;
-  CropSelection? _startSelection;
   Offset _startLocal = Offset.zero;
   double _startScale = 1;
   Offset _startOffset = Offset.zero;
+
+  /// 拖拽开始时的框尺寸：resize 每帧都基于它加上「从起点起的累计位移」，
+  /// 不能在已经变过的 _frameSize 上继续叠加，否则框会越拖越快地暴涨。
+  Size _startFrameSize = Size.zero;
   Offset? _zoomAnchor;
 
   final _widthCtrl = TextEditingController();
@@ -127,31 +143,55 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     }
   }
 
-  /// 提交目标尺寸：以原图像素为准，超限由模型钳制（PRD 二.3）。
-  void _applyTargetSize() {
-    final w = int.tryParse(_widthCtrl.text);
-    final h = int.tryParse(_heightCtrl.text);
-    if (w == null || h == null || w <= 0 || h <= 0) {
-      final selection = ref.read(editorControllerProvider).crop;
-      if (selection != null) _syncSizeFields(selection);
-      return;
-    }
-    _controller.setCropTargetSize(w, h);
+  /// 读取并钳制输入框：1 ~ 原图对应边，空值按 1 处理。
+  /// 同时把钳制结果写回文本，避免界面留着不可能生效的超限值。
+  int _clampedField(TextEditingController controller, int max) {
+    final value = (int.tryParse(controller.text) ?? 1).clamp(1, max);
+    final text = '$value';
+    if (controller.text != text) controller.text = text;
+    return value;
   }
 
-  /// 比例锁定时宽高联动，只改文本，选区在提交时统一应用。
+  /// 当前缩放下，固定框最多能覆盖多少原图像素。
+  int get _maxSourceWidth =>
+      math.max(1, (_sourceSize.width / _scale).round());
+
+  int get _maxSourceHeight =>
+      math.max(1, (_sourceSize.height / _scale).round());
+
+  /// 提交目标尺寸：输入的是原图像素，换算成固定框在画布上的尺寸。
+  void _applyTargetSize() {
+    if (_box.isEmpty) return;
+    final w = _clampedField(_widthCtrl, _maxSourceWidth);
+    final h = _clampedField(_heightCtrl, _maxSourceHeight);
+    final area = widget.state.crop?.toArea();
+    if (area != null && area.width == w && area.height == h) return;
+    final fit = _fitSize(_sourceSize, _box);
+    _frameSize = Size(
+      (w * fit.width / _sourceSize.width * _scale).clamp(12.0, fit.width),
+      (h * fit.height / _sourceSize.height * _scale).clamp(12.0, fit.height),
+    );
+    _commitFrame(_box);
+    setState(() {});
+  }
+
+  /// 比例锁定时宽高联动，只改文本，固定框在提交时统一应用。
   void _onWidthChanged(String value) {
     final ratio = _lockedRatio;
-    final w = int.tryParse(value);
-    if (ratio == null || w == null || w <= 0) return;
-    _heightCtrl.text = '${math.max(1, (w / ratio).round())}';
+    final parsed = int.tryParse(value);
+    if (ratio == null || parsed == null || parsed <= 0) return;
+    final w = parsed.clamp(1, _maxSourceWidth);
+    _heightCtrl.text =
+        '${(w / ratio).round().clamp(1, _maxSourceHeight)}';
   }
 
   void _onHeightChanged(String value) {
     final ratio = _lockedRatio;
-    final h = int.tryParse(value);
-    if (ratio == null || h == null || h <= 0) return;
-    _widthCtrl.text = '${math.max(1, (h * ratio).round())}';
+    final parsed = int.tryParse(value);
+    if (ratio == null || parsed == null || parsed <= 0) return;
+    final h = parsed.clamp(1, _maxSourceHeight);
+    _widthCtrl.text =
+        '${(h * ratio).round().clamp(1, _maxSourceWidth)}';
   }
 
   // ---------- 视图变换 ----------
@@ -169,22 +209,23 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   Offset _toCanvas(Offset local, Size box) =>
       MatrixUtils.transformPoint(Matrix4.inverted(_viewMatrix(box)), local);
 
-  /// 屏幕坐标 → 原图坐标。
-  Offset _toOrigin(Offset local, Size box) {
-    final canvas = _toCanvas(local, box);
-    final fit = _fitSize(_sourceSize, box);
-    final origin = Offset(
-      (box.width - fit.width) / 2,
-      (box.height - fit.height) / 2,
-    );
-    return Offset(
-      (canvas.dx - origin.dx) * _sourceSize.width / fit.width,
-      (canvas.dy - origin.dy) * _sourceSize.height / fit.height,
-    );
+  /// 图片可用区域：外层容器扣掉四周留白。
+  Size _imageBox(Size outer) {
+    final w = outer.width - 2 * _canvasPadding;
+    final h = outer.height - 2 * _canvasPadding;
+    return Size(w > 0 ? w : 0, h > 0 ? h : 0);
   }
 
-  /// 图片按 contain 适配容器后的显示尺寸。
-  Size _fitSize(ImageDimensions source, Size box) {
+  /// 图片可用区域相对外层容器的偏移（正常即 padding）。
+  Offset _imageOrigin(Size outer) => Offset(
+        (outer.width - _imageBox(outer).width) / 2,
+        (outer.height - _imageBox(outer).height) / 2,
+      );
+
+  /// 图片按 contain 适配「扣除留白后的区域」后的显示尺寸。
+  Size _fitSize(ImageDimensions source, Size outer) {
+    final box = _imageBox(outer);
+    if (box.isEmpty) return Size.zero;
     final imageAspect = source.width / source.height;
     final boxAspect = box.width / box.height;
     if (imageAspect > boxAspect) {
@@ -193,46 +234,166 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     return Size(box.height * imageAspect, box.height);
   }
 
-  /// 原图坐标 → 容器坐标，供绘制使用。
-  Rect _selectionRect(CropSelection selection, Size box) {
-    final fit = _fitSize(_sourceSize, box);
-    final origin = Offset(
-      (box.width - fit.width) / 2,
-      (box.height - fit.height) / 2,
-    );
-    return Rect.fromLTWH(
-      origin.dx + selection.left * fit.width / _sourceSize.width,
-      origin.dy + selection.top * fit.height / _sourceSize.height,
-      selection.width * fit.width / _sourceSize.width,
-      selection.height * fit.height / _sourceSize.height,
+  /// 图片以 contain 放在内缩区域里时的左上角。
+  Offset _imageDisplayOrigin(Size outer) {
+    final imageBox = _imageBox(outer);
+    final fit = _fitSize(_sourceSize, outer);
+    final origin = _imageOrigin(outer);
+    return Offset(
+      origin.dx + (imageBox.width - fit.width) / 2,
+      origin.dy + (imageBox.height - fit.height) / 2,
     );
   }
 
-  /// 命中测试：手柄 > 选区内 > 选区外（PRD 手势分工，选区内拖=移动）。
-  ({_DragMode mode, CropHandle? handle}) _hitTest(Offset local, Size box) {
-    final selection = widget.state.crop;
-    if (selection == null) return (mode: _DragMode.view, handle: null);
-    final canvas = _toCanvas(local, box);
-    final rect = _selectionRect(selection, box);
-    // 屏幕阈值换算到画布坐标
-    final threshold = _handleHitRadius / _scale;
+  /// 钳制视图平移：固定框内始终有图，不会出现空白边。
+  ///
+  /// 固定框模型下不需要让图片盖满整个画布，只要盖住框即可：
+  /// - 未缩放且框等于图片可视范围时，偏移只能是 0；
+  /// - 缩小框或放大图片后，图片可在框允许的范围内自由平移。
+  Offset _clampOffset(Size outer, double scale, Offset value) {
+    final fit = _fitSize(_sourceSize, outer);
+    if (fit.isEmpty) return Offset.zero;
+    final frame = _frameRect(outer);
+    final displayOrigin = _imageDisplayOrigin(outer);
+    final center = Offset(outer.width / 2, outer.height / 2);
+    final scaledLeft =
+        center.dx + (displayOrigin.dx - center.dx) * scale;
+    final scaledRight =
+        center.dx + (displayOrigin.dx + fit.width - center.dx) * scale;
+    final scaledTop =
+        center.dy + (displayOrigin.dy - center.dy) * scale;
+    final scaledBottom =
+        center.dy + (displayOrigin.dy + fit.height - center.dy) * scale;
+    // 图片右/下边界不能退到框右/下以内，左/上边界不能越进框左/上以内。
+    final minDx = frame.right - scaledRight;
+    final maxDx = frame.left - scaledLeft;
+    final minDy = frame.bottom - scaledBottom;
+    final maxDy = frame.top - scaledTop;
+    return Offset(
+      minDx <= maxDx ? value.dx.clamp(minDx, maxDx) : (minDx + maxDx) / 2,
+      minDy <= maxDy ? value.dy.clamp(minDy, maxDy) : (minDy + maxDy) / 2,
+    );
+  }
 
+  /// 固定框最大不能超过 scale=1 时图片的可视范围，保证任何缩放下都有图可裁。
+  Size _maxFrameSize(Size box) => _fitSize(_sourceSize, box);
+
+  /// 固定框在画布坐标系中的矩形：始终居中于内缩区域。
+  Rect _frameRect(Size box) {
+    final fit = _maxFrameSize(box);
+    final w = _frameSize.width.clamp(12.0, fit.width);
+    final h = _frameSize.height.clamp(12.0, fit.height);
+    final center = Offset(box.width / 2, box.height / 2);
+    return Rect.fromCenter(center: center, width: w, height: h);
+  }
+
+  /// 用固定框反推原图选区：框不动，图片在其下方缩放/平移。
+  CropSelection _cropFromFrame(Size box) {
+    final source = _sourceSize;
+    final fit = _fitSize(source, box);
+    if (fit.isEmpty) return CropSelection.full(source);
+    final frame = _frameRect(box);
+    final inverse = Matrix4.inverted(_viewMatrix(box));
+    final topLeft = MatrixUtils.transformPoint(inverse, frame.topLeft);
+    final bottomRight = MatrixUtils.transformPoint(inverse, frame.bottomRight);
+    final origin = _imageDisplayOrigin(box);
+    final left =
+        (topLeft.dx - origin.dx) * source.width / fit.width;
+    final top =
+        (topLeft.dy - origin.dy) * source.height / fit.height;
+    final right =
+        (bottomRight.dx - origin.dx) * source.width / fit.width;
+    final bottom =
+        (bottomRight.dy - origin.dy) * source.height / fit.height;
+    final l = left.clamp(0.0, source.width.toDouble());
+    final t = top.clamp(0.0, source.height.toDouble());
+    final r = right.clamp(l, source.width.toDouble());
+    final b = bottom.clamp(t, source.height.toDouble());
+    return CropSelection(
+      left: l,
+      top: t,
+      width: math.max(1.0, r - l),
+      height: math.max(1.0, b - t),
+    );
+  }
+
+  /// 把固定框反推出的选区写回全局状态，导出/尺寸页沿用同一份数据。
+  void _commitFrame(Size box) {
+    if (box.isEmpty) return;
+    final next = _cropFromFrame(box);
+    if (next != widget.state.crop) _controller.updateCrop(next);
+  }
+
+  /// 切换比例/形状时，保持框面积不变并适配新比例。
+  void _applyFrameRatio(double? ratio, Size box) {
+    if (ratio == null || box.isEmpty) return;
+    final fit = _maxFrameSize(box);
+    final area = _frameSize.width * _frameSize.height;
+    var w = math.sqrt(area * ratio);
+    var h = w / ratio;
+    final shrink = math.min(fit.width / w, fit.height / h);
+    if (shrink < 1) {
+      w *= shrink;
+      h *= shrink;
+    }
+    _frameSize = Size(
+      math.max(12.0, w),
+      math.max(12.0, h),
+    );
+    _commitFrame(box);
+    setState(() {});
+  }
+
+  /// 还原：框回到图片可视范围，视图复位为适配。
+  void _resetCropAndFrame() {
+    _scale = 1;
+    _offset = Offset.zero;
+    if (!_box.isEmpty) {
+      _frameSize = _maxFrameSize(_box);
+      _commitFrame(_box);
+    }
+    setState(() {});
+  }
+
+  /// 拖拽手柄调整固定框尺寸；框中心始终不动。
+  ///
+  /// delta 是「当前手指位置 - 起始手指位置」的累计位移，必须基于
+  /// 起始框尺寸计算；若基于已被上一帧改写的 _frameSize，位移会被
+  /// 每帧重复累加，表现为框暴涨、完全不跟手。
+  void _resizeFrame(CropHandle handle, Offset delta, Size box) {
+    final fit = _maxFrameSize(box);
+    var w = _startFrameSize.width + 2 * handle.dx * delta.dx;
+    var h = _startFrameSize.height + 2 * handle.dy * delta.dy;
+    final ratio = _lockedRatio;
+    if (ratio != null) {
+      if (handle.dx != 0) {
+        h = w / ratio;
+      } else {
+        w = h * ratio;
+      }
+    }
+    w = math.max(12.0, w);
+    h = math.max(12.0, h);
+    final shrink = math.min(fit.width / w, fit.height / h);
+    if (shrink < 1) {
+      w *= shrink;
+      h *= shrink;
+    }
+    _frameSize = Size(w, h);
+    _commitFrame(box);
+    setState(() {});
+  }
+
+  /// 命中测试：只有手柄会改框；框内与框外拖动都平移图片。
+  ({_DragMode mode, CropHandle? handle}) _hitTest(Offset local, Size box) {
+    final rect = _frameRect(box);
     for (final entry in _handlePositions(
       rect,
       widget.state.cropShape,
     ).entries) {
-      if ((canvas - entry.value).distance <= threshold) {
+      if ((local - entry.value).distance <= _handleHitRadius) {
         return (mode: _DragMode.resize, handle: entry.key);
       }
-    }
-
-    // 选区贴满整图时已经无处可移，此时拖动降级为视图平移，
-    // 否则用户会得到「拖了但什么都没发生」的死手感。
-    final movable =
-        selection.width < _sourceSize.width - 0.5 ||
-        selection.height < _sourceSize.height - 0.5;
-    if (movable && rect.inflate(threshold / 2).contains(canvas)) {
-      return (mode: _DragMode.move, handle: null);
     }
     return (mode: _DragMode.view, handle: null);
   }
@@ -245,6 +406,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     _startScale = _scale;
     _startOffset = _offset;
     _startLocal = d.localFocalPoint;
+    _startFrameSize = _frameSize;
     if (d.pointerCount >= 2) {
       _mode = _DragMode.view;
       _zoomAnchor = _toCanvas(d.localFocalPoint, box);
@@ -256,7 +418,6 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     final hit = _hitTest(d.localFocalPoint, box);
     _mode = hit.mode;
     _handle = hit.handle;
-    _startSelection = widget.state.crop;
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d, Size box) {
@@ -265,33 +426,22 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
       return;
     }
     switch (_mode) {
-      case _DragMode.move:
-        final delta =
-            _toOrigin(d.localFocalPoint, box) - _toOrigin(_startLocal, box);
-        final moved = _startSelection?.moved(delta.dx, delta.dy, _sourceSize);
-        if (moved != null) _controller.updateCrop(moved);
       case _DragMode.resize:
         final handle = _handle;
         if (handle == null) return;
-        final delta =
-            _toOrigin(d.localFocalPoint, box) - _toOrigin(_startLocal, box);
-        final resized = _startSelection?.resized(
-          handle,
-          delta.dx,
-          delta.dy,
-          _sourceSize,
-          widget.state.cropAspect,
-          widget.state.cropShape,
-        );
-        if (resized != null) _controller.updateCrop(resized);
+        _resizeFrame(handle, d.localFocalPoint - _startLocal, box);
       case _DragMode.view:
-        // 双指缩放与非双指平移都走这里
         if (_zoomAnchor != null) {
           _applyZoom(d, box);
         } else {
           setState(() {
-            _offset = _startOffset + (d.localFocalPoint - _startLocal);
+            _offset = _clampOffset(
+              box,
+              _scale,
+              _startOffset + (d.localFocalPoint - _startLocal),
+            );
           });
+          _commitFrame(box);
         }
       case _DragMode.none:
         break;
@@ -307,17 +457,21 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     final local = d.localFocalPoint;
     setState(() {
       _scale = newScale;
-      _offset = Offset(
-        local.dx - center.dx - (anchor.dx - center.dx) * newScale,
-        local.dy - center.dy - (anchor.dy - center.dy) * newScale,
+      _offset = _clampOffset(
+        box,
+        newScale,
+        Offset(
+          local.dx - center.dx - (anchor.dx - center.dx) * newScale,
+          local.dy - center.dy - (anchor.dy - center.dy) * newScale,
+        ),
       );
     });
+    _commitFrame(box);
   }
 
   void _onScaleEnd(ScaleEndDetails d) {
     _mode = _DragMode.none;
     _handle = null;
-    _startSelection = null;
     _zoomAnchor = null;
   }
 
@@ -331,23 +485,28 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     final local = event.localPosition;
     setState(() {
       _scale = newScale;
-      _offset = Offset(
-        local.dx - center.dx - (anchor.dx - center.dx) * newScale,
-        local.dy - center.dy - (anchor.dy - center.dy) * newScale,
+      _offset = _clampOffset(
+        box,
+        newScale,
+        Offset(
+          local.dx - center.dx - (anchor.dx - center.dx) * newScale,
+          local.dy - center.dy - (anchor.dy - center.dy) * newScale,
+        ),
       );
     });
+    _commitFrame(box);
   }
 
-  void _resetView() => setState(() {
+  void _resetView() {
     _scale = 1;
     _offset = Offset.zero;
-  });
+    if (!_box.isEmpty) _commitFrame(_box);
+    setState(() {});
+  }
 
   /// 画布键盘操作（PRD 九.6）：
-  /// 方向键平移选区 1px，按住 Shift 为 10px；Ctrl/Cmd+0 缩放至适配。
-  ///
-  /// 只平移不改尺寸——键盘改尺寸需要一套额外的「选中手柄」语义，
-  /// 面板上已有像素输入框承担该职责，重复实现反而增加理解成本。
+  /// 方向键把图片在固定框下移动 1 原图像素，Shift 为 10px；
+  /// Ctrl/Cmd+0 缩放至适配。框本身不随方向键移动。
   KeyEventResult _onCanvasKey(FocusNode node, KeyEvent event) {
     if (!isKeyPress(event)) return KeyEventResult.ignored;
     // 尺寸输入框聚焦时方向键归输入框（光标移动），不抢
@@ -381,8 +540,17 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     } else {
       return KeyEventResult.ignored;
     }
-    // 贴边时 moved 会钳制，这里不做额外判断
-    _controller.updateCrop(selection.moved(dx, dy, _sourceSize));
+    final fit = _fitSize(_sourceSize, _box);
+    if (fit.isEmpty) return KeyEventResult.handled;
+    // 框固定，方向键等价于反向移动图片；换算回原图 1px 对应的画布距离。
+    final pan = Offset(
+      -dx * fit.width / _sourceSize.width * _scale,
+      -dy * fit.height / _sourceSize.height * _scale,
+    );
+    setState(() {
+      _offset = _clampOffset(_box, _scale, _offset + pan);
+    });
+    _commitFrame(_box);
     return KeyEventResult.handled;
   }
 
@@ -391,7 +559,8 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     final selection = widget.state.crop;
     if (selection == null) return const SizedBox.shrink();
 
-    // 选区被外部（输入框、比例切换）改动后同步尺寸输入框
+    // 选区被外部（输入框、比例切换）改动后同步尺寸输入框。
+    // Riverpod 3 要求监听必须在 build 中注册，框架会随 element 自动清理。
     ref.listen(editorControllerProvider, (previous, next) {
       final crop = next.crop;
       if (crop != null) _syncSizeFields(crop);
@@ -411,12 +580,17 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
       builder: (context, constraints) {
         final box = Size(constraints.maxWidth, constraints.maxHeight);
         if (box.isEmpty) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        _box = box;
         final fit = _fitSize(source, box);
-        final origin = Offset(
-          (box.width - fit.width) / 2,
-          (box.height - fit.height) / 2,
-        );
+        final imageBox = _imageBox(box);
+        final origin = _imageDisplayOrigin(box);
         final area = selection.toArea();
+        if (!_frameInitialized && !fit.isEmpty) {
+          _frameSize = fit;
+          _frameInitialized = true;
+        }
+        final frame = _frameRect(box);
         return Focus(
           key: const ValueKey('cropCanvas'),
           focusNode: _canvasFocus,
@@ -426,8 +600,9 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
           child: Semantics(
             container: true,
             label: '裁剪画布',
-            value: '选区 ${area.x}, ${area.y}, ${area.width} × ${area.height}',
-            hint: '方向键微调选区，按住 Shift 每次 10 像素',
+            value:
+                '选区左上角 x ${area.x}, y ${area.y}，宽 ${area.width}，高 ${area.height}',
+            hint: '方向键在固定框下移动图片，按住 Shift 每次 10 像素',
             child: Listener(
               onPointerSignal: (e) => _onPointerSignal(e, box),
               child: GestureDetector(
@@ -436,8 +611,22 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                 onScaleUpdate: (d) => _onScaleUpdate(d, box),
                 onScaleEnd: _onScaleEnd,
                 child: ClipRect(
+                  // 只裁到内缩区域：留白保持干净，放大后的图片不会盖住留白。
+                  // 用 ClipRect 而非 ClipPath，避免拖拽时每帧额外创建裁剪图层。
+                  clipper: _InnerRectClipper(
+                    Rect.fromLTWH(
+                      _canvasPadding,
+                      _canvasPadding,
+                      imageBox.width,
+                      imageBox.height,
+                    ),
+                  ),
                   child: Stack(
                     children: [
+                      // 留白地带：默认背景色，便于看清图片边界、拖动手柄。
+                      const Positioned.fill(
+                        child: ColoredBox(color: AppTokens.pageBg),
+                      ),
                       Transform(
                         transform: _viewMatrix(box),
                         child: Stack(
@@ -454,32 +643,83 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                                 gaplessPlayback: true,
                               ),
                             ),
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _SelectionPainter(
-                                    selection: selection,
-                                    shape: widget.state.cropShape,
-                                    source: source,
-                                    fit: fit,
-                                    origin: origin,
-                                    scale: _scale,
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
+                        ),
+                      ),
+                      // 固定框不参与图片变换，所以只会保持屏幕尺寸。
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _SelectionPainter(
+                              frame: frame,
+                              shape: widget.state.cropShape,
+                            ),
+                          ),
                         ),
                       ),
                       if (_scale > 1.01)
                         Positioned(
-                          right: 8,
-                          bottom: 8,
+                          // 离开画布边缘，避免手指贴边误触，也不压住角落手柄。
+                          right: AppTokens.spaceXl,
+                          bottom: AppTokens.spaceXl,
                           child: Tooltip(
-                            message: '缩放至适配（Ctrl+0）',
-                            child: IconButton.filledTonal(
-                              onPressed: _resetView,
-                              icon: const Icon(Icons.fit_screen, size: 18),
+                            message: '还原视图（Ctrl+0）',
+                            child: Semantics(
+                              button: true,
+                              label: '还原',
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: const Color(0x4DFFFFFF),
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.radiusPill,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.radiusPill,
+                                  ),
+                                  child: BackdropFilter(
+                                    filter: ui.ImageFilter.blur(
+                                      sigmaX: 12,
+                                      sigmaY: 12,
+                                    ),
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: _resetView,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppTokens.spaceMd,
+                                            vertical: AppTokens.spaceSm,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                Icons.fit_screen_outlined,
+                                                size: 16,
+                                                color: AppTokens.brandPurple,
+                                              ),
+                                              const SizedBox(
+                                                width: AppTokens.spaceXs,
+                                              ),
+                                              Text(
+                                                '还原',
+                                                style: theme
+                                                    .textTheme.labelMedium
+                                                    ?.copyWith(
+                                                  color: AppTokens.brandPurple,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -500,148 +740,122 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     final area = selection.toArea();
     final source = _sourceSize;
 
-    return Material(
-      elevation: 2,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AppPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  SegmentedButton<CropShape>(
-                    segments: [
-                      for (final shape in CropShape.values)
-                        ButtonSegment(value: shape, label: Text(shape.label)),
-                    ],
-                    selected: {state.cropShape},
-                    onSelectionChanged: (value) =>
-                        _controller.updateCropShape(value.first),
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${area.width} × ${area.height}',
-                    style: theme.textTheme.bodySmall,
-                  ),
+              SegmentedButton<CropShape>(
+                segments: [
+                  for (final shape in CropShape.values)
+                    ButtonSegment(value: shape, label: Text(shape.label)),
                 ],
+                selected: {state.cropShape},
+                onSelectionChanged: (value) {
+                  final shape = value.first;
+                  _controller.updateCropShape(shape);
+                  _applyFrameRatio(
+                    shape == CropShape.circle ? 1.0 : state.cropAspect.ratio,
+                    _box,
+                  );
+                },
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
               ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final aspect in CropAspect.values) ...[
-                      _AspectChip(
-                        aspect: aspect,
-                        selected: state.cropAspect == aspect,
-                        enabled: aspect.allowedFor(state.cropShape),
-                        onTap: () => _controller.updateCropAspect(aspect),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Focus(
-                      focusNode: _widthFocus,
-                      onFocusChange: (focused) {
-                        if (!focused) _applyTargetSize();
-                      },
-                      child: TextField(
-                        controller: _widthCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '宽（px）',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onChanged: _onWidthChanged,
-                        onSubmitted: (_) => _applyTargetSize(),
-                      ),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('×'),
-                  ),
-                  Expanded(
-                    child: Focus(
-                      focusNode: _heightFocus,
-                      onFocusChange: (focused) {
-                        if (!focused) _applyTargetSize();
-                      },
-                      child: TextField(
-                        controller: _heightCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '高（px）',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onChanged: _onHeightChanged,
-                        onSubmitted: (_) => _applyTargetSize(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: '还原为整图',
-                    child: IconButton(
-                      onPressed: _controller.resetCrop,
-                      icon: const Icon(Icons.restart_alt),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
+              const Spacer(),
               Text(
-                '选区 x ${area.x}, y ${area.y} · ${area.width} × ${area.height}'
-                ' · 原图 ${source.width} × ${source.height}'
-                '${_lockedRatio != null ? ' · 比例锁定' : ''}',
+                '${area.width} × ${area.height}',
                 style: theme.textTheme.bodySmall,
-              ),
-              if (state.cropShape == CropShape.circle)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '圆形选区输出方形画布，圆外填充透明',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => context.push(AppRoutes.exportPanel),
-                      icon: const Icon(Icons.arrow_forward),
-                      label: const Text('下一步：导出'),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppTokens.spaceSm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final aspect in CropAspect.values) ...[
+                  _AspectChip(
+                    aspect: aspect,
+                    selected: state.cropAspect == aspect,
+                    enabled: aspect.allowedFor(state.cropShape),
+                    onTap: () {
+                      _controller.updateCropAspect(aspect);
+                      _applyFrameRatio(aspect.ratio, _box);
+                    },
+                  ),
+                  const SizedBox(width: AppTokens.spaceSm),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  label: '选区宽度',
+                  controller: _widthCtrl,
+                  focusNode: _widthFocus,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: _onWidthChanged,
+                  onSubmitted: (_) => _applyTargetSize(),
+                  onUnfocused: _applyTargetSize,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
+                child: Text('×'),
+              ),
+              Expanded(
+                child: AppTextField(
+                  label: '选区高度',
+                  controller: _heightCtrl,
+                  focusNode: _heightFocus,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: _onHeightChanged,
+                  onSubmitted: (_) => _applyTargetSize(),
+                  onUnfocused: _applyTargetSize,
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceSm),
+              Tooltip(
+                message: '还原为整图',
+                child: IconButton(
+                  onPressed: _resetCropAndFrame,
+                  icon: const Icon(Icons.restart_alt),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(
+            '选区左上角 x ${area.x}, y ${area.y} · 原图 ${source.width} × ${source.height}',
+            style: theme.textTheme.bodySmall,
+          ),
+          // 固定占位：切形状时面板高度不变，画布也不会跟着忽大忽小。
+          Padding(
+            padding: const EdgeInsets.only(top: AppTokens.spaceXs),
+            child: Opacity(
+              opacity: state.cropShape == CropShape.circle ? 1 : 0,
+              child: Text(
+                '圆形选区输出方形画布，圆外填充透明',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          GradientButton(
+            onPressed: () => context.push(AppRoutes.exportPanel),
+            child: const Text('导出'),
+          ),
+        ],
       ),
     );
   }
@@ -663,12 +877,10 @@ class _AspectChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = ChoiceChip(
-      label: Text(aspect.label),
+    final chip = AppChoiceChip(
+      label: aspect.label,
       selected: selected,
       onSelected: enabled ? (_) => onTap() : null,
-      visualDensity: VisualDensity.compact,
-      labelStyle: const TextStyle(fontSize: 12),
     );
     return enabled ? chip : Tooltip(message: '圆形选区仅支持 1:1', child: chip);
   }
@@ -696,68 +908,61 @@ Map<CropHandle, Offset> _handlePositions(Rect rect, CropShape shape) {
   };
 }
 
-/// 选区绘制：选区外压暗、边框、8 个手柄。线宽按视图缩放反算以保持视觉恒定。
+/// 把变换后的图片裁到内缩区域，避免越界盖住四周留白。
+/// 用矩形裁剪器即可，比 ClipPath 少一层 offscreen layer。
+class _InnerRectClipper extends CustomClipper<Rect> {
+  const _InnerRectClipper(this.rect);
+
+  final Rect rect;
+
+  @override
+  Rect getClip(Size size) => rect;
+
+  @override
+  bool shouldReclip(_InnerRectClipper oldClipper) => oldClipper.rect != rect;
+}
+
+/// 固定框绘制：框外压暗、边框、8 个手柄。
+/// 框在画布坐标系里，不随图片变换，因此线宽与手柄半径恒定。
 class _SelectionPainter extends CustomPainter {
   const _SelectionPainter({
-    required this.selection,
+    required this.frame,
     required this.shape,
-    required this.source,
-    required this.fit,
-    required this.origin,
-    required this.scale,
   });
 
-  final CropSelection selection;
+  final Rect frame;
   final CropShape shape;
-  final ImageDimensions source;
-  final Size fit;
-  final Offset origin;
-  final double scale;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(
-      origin.dx + selection.left * fit.width / source.width,
-      origin.dy + selection.top * fit.height / source.height,
-      selection.width * fit.width / source.width,
-      selection.height * fit.height / source.height,
-    );
-    final imageRect = Rect.fromLTWH(
-      origin.dx,
-      origin.dy,
-      fit.width,
-      fit.height,
-    );
-
     final shapePath = shape == CropShape.circle
-        ? (Path()..addOval(rect))
-        : (Path()..addRect(rect));
+        ? (Path()..addOval(frame))
+        : (Path()..addRect(frame));
     final outside = Path.combine(
       PathOperation.difference,
-      Path()..addRect(imageRect),
+      Path()..addRect(Offset.zero & size),
       shapePath,
     );
     canvas.drawPath(outside, Paint()..color = const Color(0x73000000));
 
-    final stroke = 1.5 / scale;
     final border = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
+      ..strokeWidth = 1.5
       ..color = Colors.white;
     if (shape == CropShape.circle) {
-      canvas.drawOval(rect, border);
+      canvas.drawOval(frame, border);
     } else {
-      canvas.drawRect(rect, border);
+      canvas.drawRect(frame, border);
     }
 
-    // 手柄：实心白圆 + 暗色描边，任何背景下都可见
-    final radius = 4.5 / scale;
-    final fill = Paint()..color = Colors.white;
+    // 手柄：品牌青实心圆 + 白色描边，与 HTML 稿的青色控制点一致
+    const radius = 4.5;
+    final fill = Paint()..color = AppTokens.brandCyan;
     final edge = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1 / scale
-      ..color = const Color(0x66000000);
-    for (final point in _handlePositions(rect, shape).values) {
+      ..strokeWidth = 1.5
+      ..color = Colors.white;
+    for (final point in _handlePositions(frame, shape).values) {
       canvas.drawCircle(point, radius, fill);
       canvas.drawCircle(point, radius, edge);
     }
@@ -765,12 +970,7 @@ class _SelectionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SelectionPainter old) =>
-      old.selection != selection ||
-      old.shape != shape ||
-      old.source != source ||
-      old.fit != fit ||
-      old.origin != origin ||
-      old.scale != scale;
+      old.frame != frame || old.shape != shape;
 }
 
 /// 空态：引导选图。
@@ -780,28 +980,12 @@ class _EmptyView extends StatelessWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.image_outlined,
-            size: 56,
-            color: Theme.of(context).disabledColor,
-          ),
-          const SizedBox(height: 16),
-          const Text('尚未选择图片'),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onPick,
-            icon: const Icon(Icons.file_open),
-            label: const Text('选择图片'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppEmptyState(
+    icon: Icons.image_outlined,
+    message: '尚未选择图片',
+    actionLabel: '选择图片',
+    onAction: onPick,
+  );
 }
 
 /// 「中」态：探测/解码进度（PRD 九.3 三段进度）。
@@ -811,18 +995,7 @@ class _BusyView extends StatelessWidget {
   final EditorState state;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(width: 240, child: LinearProgressIndicator()),
-          const SizedBox(height: 16),
-          Text(state.phase.label),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBusyState(label: state.phase.label);
 }
 
 /// 失败态：错误码 + 文案 + 重新选择（PRD 九.2）。
@@ -839,24 +1012,25 @@ class _FailureView extends StatelessWidget {
     final isExportError = failure?.code.isExportError ?? false;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppTokens.spaceXxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline, size: 48, color: scheme.error),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.spaceLg),
             Text(
               failure?.code.code ?? AppErrorCode.corruptedFile.code,
               style: TextStyle(color: scheme.error),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.spaceSm),
             Text(
               failure?.message ?? AppErrorCode.corruptedFile.userMessage,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
-            FilledButton(
+            const SizedBox(height: AppTokens.spaceXxl),
+            GradientButton(
               onPressed: onPick,
+              expanded: false,
               child: Text(isExportError ? '返回' : '重新选择'),
             ),
           ],

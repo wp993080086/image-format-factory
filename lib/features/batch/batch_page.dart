@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/batch/batch_models.dart';
 import '../../core/image/image_format.dart';
 import '../../core/image/watermark.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import 'batch_controller.dart';
 
 const _positionLabels = <WatermarkPosition, String>{
@@ -46,14 +48,14 @@ class BatchPage extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
             children: [
               _PickerCard(state: state, notifier: notifier),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppTokens.spaceLg),
               if (state.stage == BatchStage.configuring) ...[
                 _ConfigCard(config: state.config, notifier: notifier),
-                const SizedBox(height: 16),
-                FilledButton.icon(
+                const SizedBox(height: AppTokens.spaceLg),
+                GradientButton.icon(
                   onPressed: notifier.run,
                   icon: const Icon(Icons.play_arrow),
                   label: Text('开始批量导出（${state.items.length} 张）'),
@@ -81,59 +83,69 @@ class _PickerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '选择图片',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: state.busy ? null : notifier.pickImages,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(state.items.isEmpty ? '选择图片' : '继续添加'),
-                ),
-              ],
-            ),
-            if (state.skippedDuplicates > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  '已跳过 ${state.skippedDuplicates} 张重复图片',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  '选择图片',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-            if (state.items.isNotEmpty) ...[
-              const Divider(height: 24),
-              Text('已选 ${state.items.length} 张：'),
-              const SizedBox(height: 8),
-              ...state.items.map(
-                (i) => ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.image_outlined),
-                  title: Text(i.fileName),
-                  trailing: state.busy
-                      ? null
-                      : IconButton(
-                          tooltip: '移除 ${i.fileName}',
-                          icon: const Icon(Icons.close_outlined),
-                          onPressed: () => notifier.removeItem(i.id),
-                        ),
-                ),
+              const SizedBox(width: AppTokens.spaceSm),
+              GradientButton.icon(
+                onPressed: state.busy ? null : notifier.pickImages,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(state.items.isEmpty ? '选择图片' : '继续添加'),
+                expanded: false,
               ),
             ],
+          ),
+          // 批量入口的描述下沉到选图卡片：未选图时展示能力说明，选完即隐藏。
+          if (state.items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceXs),
+              child: Text(
+                '多图一次配置：格式/调色/水印/标注，可导出动图',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppTokens.ink3,
+                    ),
+              ),
+            ),
+          if (state.skippedDuplicates > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceSm),
+              child: Text(
+                '已跳过 ${state.skippedDuplicates} 张重复图片',
+                style: const TextStyle(color: AppTokens.brandPurple),
+              ),
+            ),
+          if (state.items.isNotEmpty) ...[
+            const Divider(height: AppTokens.spaceXxl),
+            const SectionLabel('已选图片', bottom: AppTokens.spaceXs),
+            ...state.items.map(
+              (i) => AppImageTile(
+                previewPng: i.previewPng,
+                title: i.fileName,
+                subtitle:
+                    '${i.format?.displayName ?? '未知格式'} · '
+                    '${_formatBytes(i.sourceBytes.length)}'
+                    '${i.animated ? ' · 动图' : ''}',
+                divider: true,
+                trailing: state.busy
+                    ? null
+                    : IconButton(
+                        tooltip: '移除 ${i.fileName}',
+                        icon: const Icon(Icons.close_outlined),
+                        onPressed: () => notifier.removeItem(i.id),
+                      ),
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -156,211 +168,219 @@ class _ConfigCard extends StatelessWidget {
       ImageFormat.gif,
     ].where(notifier.canExport).toList();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('统一配置', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<ImageFormat>(
-              initialValue: exportable.contains(config.targetFormat)
-                  ? config.targetFormat
-                  : exportable.first,
-              decoration: const InputDecoration(labelText: '目标格式'),
-              items: [
-                for (final f in exportable)
-                  DropdownMenuItem(value: f, child: Text(f.displayName)),
-              ],
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionLabel('统一配置', bottom: AppTokens.spaceMd),
+          AppSelectField<ImageFormat>(
+            label: '目标格式',
+            value: exportable.contains(config.targetFormat)
+                ? config.targetFormat
+                : exportable.first,
+            items: [
+              for (final f in exportable)
+                DropdownMenuItem(value: f, child: Text(f.displayName)),
+            ],
+            onChanged: (v) {
+              if (v != null) {
+                notifier.updateConfig(config.copyWithTargetFormat(v));
+              }
+            },
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          if (config.targetFormat == ImageFormat.gif &&
+              notifier.hasAnimatedItem &&
+              notifier.canExportAnimation)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('导出为动图'),
+              subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
+              value: config.exportAnimation,
+              onChanged: (on) =>
+                  notifier.updateConfig(config.copyWith(exportAnimation: on)),
+            ),
+          const SizedBox(height: AppTokens.spaceMd),
+          Row(
+            children: [
+              const Text('JPEG/WebP 质量'),
+              const Spacer(),
+              Text(
+                '${config.quality}',
+                style: const TextStyle(
+                  color: AppTokens.brandPurple,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          Slider(
+            value: config.quality.toDouble(),
+            min: 1,
+            max: 100,
+            divisions: 99,
+            onChanged: (v) =>
+                notifier.updateConfig(config.copyWith(quality: v.round())),
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('按目标体积压缩'),
+            subtitle: Text(
+              config.targetKb == null
+                  ? '关闭：按上方质量导出'
+                  : '目标 ≤ ${config.targetKb} KB（有损格式）',
+            ),
+            value: config.targetKb != null,
+            onChanged: (on) => notifier.updateConfig(
+              on
+                  ? config.copyWith(targetKb: 100)
+                  : config.copyWith(clearTargetKb: true),
+            ),
+          ),
+          if (config.targetKb != null)
+            AppTextField(
+              initialValue: '${config.targetKb}',
+              label: '目标大小（KB）',
+              keyboardType: TextInputType.number,
+              inputAction: TextInputAction.done,
               onChanged: (v) {
-                if (v != null) {
-                  notifier.updateConfig(config.copyWithTargetFormat(v));
+                final kb = int.tryParse(v);
+                if (kb != null && kb > 0) {
+                  notifier.updateConfig(config.copyWith(targetKb: kb));
                 }
               },
             ),
-            if (config.targetFormat == ImageFormat.gif &&
-                notifier.hasAnimatedItem &&
-                notifier.canExportAnimation)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('导出为动图'),
-                subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
-                value: config.exportAnimation,
-                onChanged: (on) =>
-                    notifier.updateConfig(config.copyWith(exportAnimation: on)),
+          const SizedBox(height: AppTokens.spaceMd),
+          const SectionLabel('基础调色', bottom: AppTokens.spaceSm),
+          _ColorSlider(
+            label: '亮度',
+            value: config.colorAdjust.brightness,
+            onChanged: (v) => notifier.updateConfig(
+              config.copyWith(
+                colorAdjust: config.colorAdjust.copyWith(brightness: v),
               ),
-            const SizedBox(height: 12),
-            Text('JPEG/WebP 质量：${config.quality}'),
-            Slider(
-              value: config.quality.toDouble(),
-              min: 1,
-              max: 100,
-              divisions: 99,
-              onChanged: (v) =>
-                  notifier.updateConfig(config.copyWith(quality: v.round())),
             ),
-            const SizedBox(height: 12),
+          ),
+          _ColorSlider(
+            label: '对比度',
+            value: config.colorAdjust.contrast,
+            onChanged: (v) => notifier.updateConfig(
+              config.copyWith(
+                colorAdjust: config.colorAdjust.copyWith(contrast: v),
+              ),
+            ),
+          ),
+          _ColorSlider(
+            label: '饱和度',
+            value: config.colorAdjust.saturation,
+            onChanged: (v) => notifier.updateConfig(
+              config.copyWith(
+                colorAdjust: config.colorAdjust.copyWith(saturation: v),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('文字水印'),
+            value: config.watermark != null,
+            onChanged: (on) => notifier.updateConfig(
+              config.copyWith(
+                watermark: on ? const TextWatermark(text: '图片格式工厂') : null,
+              ),
+            ),
+          ),
+          if (config.watermark != null) ...[
+            AppTextField(
+              initialValue: config.watermark!.text,
+              label: '水印文字',
+              onChanged: (v) => notifier.updateConfig(
+                config.copyWith(watermark: config.watermark!.copyWithText(v)),
+              ),
+            ),
+            const SizedBox(height: AppTokens.spaceSm),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('按目标体积压缩'),
-              subtitle: Text(
-                config.targetKb == null
-                    ? '关闭：按上方质量导出'
-                    : '目标 ≤ ${config.targetKb} KB（有损格式）',
-              ),
-              value: config.targetKb != null,
+              title: const Text('全屏重复（平铺）'),
+              subtitle: const Text('开启后忽略下方位置'),
+              value: config.watermark!.repeat,
               onChanged: (on) => notifier.updateConfig(
-                on
-                    ? config.copyWith(targetKb: 100)
-                    : config.copyWith(clearTargetKb: true),
+                config.copyWith(
+                  watermark: config.watermark!.copyWith(repeat: on),
+                ),
               ),
             ),
-            if (config.targetKb != null)
-              TextFormField(
-                initialValue: '${config.targetKb}',
-                decoration: const InputDecoration(labelText: '目标大小（KB）'),
-                keyboardType: TextInputType.number,
+            if (!config.watermark!.repeat)
+              AppSelectField<WatermarkPosition>(
+                label: '位置',
+                value: config.watermark!.position,
+                items: [
+                  for (final p in WatermarkPosition.values)
+                    DropdownMenuItem(
+                      value: p,
+                      child: Text(_positionLabels[p]!),
+                    ),
+                ],
                 onChanged: (v) {
-                  final kb = int.tryParse(v);
-                  if (kb != null && kb > 0) {
-                    notifier.updateConfig(config.copyWith(targetKb: kb));
+                  if (v != null) {
+                    notifier.updateConfig(
+                      config.copyWith(
+                        watermark: config.watermark!.copyWith(position: v),
+                      ),
+                    );
                   }
                 },
               ),
-            const SizedBox(height: 12),
-            Text('基础调色', style: Theme.of(context).textTheme.bodyLarge),
-            _ColorSlider(
-              label: '亮度',
-              value: config.colorAdjust.brightness,
+            Text('字号：${config.watermark!.fontSize}'),
+            Slider(
+              value: config.watermark!.fontSize.toDouble(),
+              min: 12,
+              max: 96,
+              divisions: 84,
               onChanged: (v) => notifier.updateConfig(
                 config.copyWith(
-                  colorAdjust: config.colorAdjust.copyWith(brightness: v),
+                  watermark: config.watermark!.copyWith(fontSize: v.round()),
                 ),
               ),
             ),
-            _ColorSlider(
-              label: '对比度',
-              value: config.colorAdjust.contrast,
+            Text('透明度：${config.watermark!.opacity}%'),
+            Slider(
+              value: config.watermark!.opacity.toDouble(),
+              min: 10,
+              max: 100,
+              divisions: 90,
               onChanged: (v) => notifier.updateConfig(
                 config.copyWith(
-                  colorAdjust: config.colorAdjust.copyWith(contrast: v),
+                  watermark: config.watermark!.copyWith(opacity: v.round()),
                 ),
               ),
             ),
-            _ColorSlider(
-              label: '饱和度',
-              value: config.colorAdjust.saturation,
-              onChanged: (v) => notifier.updateConfig(
-                config.copyWith(
-                  colorAdjust: config.colorAdjust.copyWith(saturation: v),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('文字水印'),
-              value: config.watermark != null,
-              onChanged: (on) => notifier.updateConfig(
-                config.copyWith(
-                  watermark: on
-                      ? const TextWatermark(text: '图片格式工厂')
-                      : null,
-                ),
-              ),
-            ),
-            if (config.watermark != null) ...[
-              TextFormField(
-                initialValue: config.watermark!.text,
-                decoration: const InputDecoration(labelText: '水印文字'),
-                onChanged: (v) => notifier.updateConfig(
-                  config.copyWith(watermark: config.watermark!.copyWithText(v)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('全屏重复（平铺）'),
-                subtitle: const Text('开启后忽略下方位置'),
-                value: config.watermark!.repeat,
-                onChanged: (on) => notifier.updateConfig(
-                  config.copyWith(
-                    watermark: config.watermark!.copyWith(repeat: on),
-                  ),
-                ),
-              ),
-              if (!config.watermark!.repeat)
-                DropdownButtonFormField<WatermarkPosition>(
-                  initialValue: config.watermark!.position,
-                  decoration: const InputDecoration(labelText: '位置'),
-                  items: [
-                    for (final p in WatermarkPosition.values)
-                      DropdownMenuItem(
-                        value: p,
-                        child: Text(_positionLabels[p]!),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      notifier.updateConfig(
-                        config.copyWith(
-                          watermark: config.watermark!.copyWith(position: v),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              Text('字号：${config.watermark!.fontSize}'),
-              Slider(
-                value: config.watermark!.fontSize.toDouble(),
-                min: 12,
-                max: 96,
-                divisions: 84,
-                onChanged: (v) => notifier.updateConfig(
-                  config.copyWith(
-                    watermark: config.watermark!.copyWith(fontSize: v.round()),
-                  ),
-                ),
-              ),
-              Text('透明度：${config.watermark!.opacity}%'),
-              Slider(
-                value: config.watermark!.opacity.toDouble(),
-                min: 10,
-                max: 100,
-                divisions: 90,
-                onChanged: (v) => notifier.updateConfig(
-                  config.copyWith(
-                    watermark: config.watermark!.copyWith(opacity: v.round()),
-                  ),
-                ),
-              ),
-              Text('颜色', style: Theme.of(context).textTheme.bodySmall),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in _watermarkColors.entries)
-                    ChoiceChip(
-                      label: Text(entry.key),
-                      selected: config.watermark!.colorArgb == entry.value,
-                      onSelected: (_) => notifier.updateConfig(
-                        config.copyWith(
-                          watermark: config.watermark!.copyWith(
-                            colorArgb: entry.value,
-                          ),
+            Text('颜色', style: Theme.of(context).textTheme.bodySmall),
+            Wrap(
+              spacing: AppTokens.spaceSm,
+              children: [
+                for (final entry in _watermarkColors.entries)
+                  AppChoiceChip(
+                    label: entry.key,
+                    selected: config.watermark!.colorArgb == entry.value,
+                    onSelected: (_) => notifier.updateConfig(
+                      config.copyWith(
+                        watermark: config.watermark!.copyWith(
+                          colorArgb: entry.value,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              '调色/水印/标注的核心算法已就绪，批量统一套用。',
-              style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
             ),
           ],
-        ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(
+            '调色/水印/标注的核心算法已就绪，批量统一套用。',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
     );
   }
@@ -405,24 +425,21 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = state.progress;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('正在处理 ${p?.done ?? 0}/${p?.total ?? state.items.length}'),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(value: p?.fraction ?? 0),
-            if (p?.currentName != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                '当前：${p!.currentName}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('正在处理 ${p?.done ?? 0}/${p?.total ?? state.items.length}'),
+          const SizedBox(height: AppTokens.spaceSm),
+          LinearProgressIndicator(value: p?.fraction ?? 0),
+          if (p?.currentName != null) ...[
+            const SizedBox(height: AppTokens.spaceSm),
+            Text(
+              '当前：${p!.currentName}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -436,40 +453,39 @@ class _ResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '完成：成功 ${state.successCount}，失败 ${state.failCount}',
-              style: Theme.of(context).textTheme.titleMedium,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '完成：成功 ${state.successCount}，失败 ${state.failCount}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          ...state.results.map(
+            (r) => AppListTile(
+              icon: r.isSuccess ? Icons.check_circle : Icons.error_outline,
+              iconColor: r.isSuccess ? AppTokens.success : AppTokens.danger,
+              title: r.item.fileName,
+              subtitle: r.isSuccess ? (r.savedPath ?? '已保存') : '${r.error}',
+              divider: true,
             ),
-            const SizedBox(height: 8),
-            ...state.results.map(
-              (r) => ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  r.isSuccess ? Icons.check_circle : Icons.error_outline,
-                  color: r.isSuccess ? Colors.green : Colors.red,
-                ),
-                title: Text(r.item.fileName),
-                subtitle: Text(
-                  r.isSuccess ? (r.savedPath ?? '已保存') : '${r.error}',
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: notifier.reset,
-              icon: const Icon(Icons.add),
-              label: const Text('处理下一批'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          GradientButton.icon(
+            onPressed: notifier.reset,
+            icon: const Icon(Icons.add),
+            label: const Text('处理下一批'),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// 字节数的人类可读格式。
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
 }

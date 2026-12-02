@@ -9,6 +9,8 @@ import '../../core/error/app_error.dart';
 import '../../core/image/image_format.dart';
 import '../../core/platform/capabilities.dart';
 import '../../services/file/import_service.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -80,29 +82,18 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
             children: [
               _ImportCard(
                 caps: caps,
                 state: state,
                 onImport: () =>
                     ref.read(editorControllerProvider.notifier).pickAndLoad(),
+                onClear: () =>
+                    ref.read(editorControllerProvider.notifier).reset(),
               ),
-              const SizedBox(height: 16),
-              // v0.5 / M3：统一批量入口。新旧流程并存，旧单图入口保留为别名。
-              Card(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.auto_awesome_mosaic_outlined),
-                  title: const Text('批量处理（新）'),
-                  subtitle: const Text('多图一次配置：格式/调色/水印/标注，可导出动图'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(AppRoutes.pipeline),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('功能', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppTokens.spaceLg),
+              const SectionLabel('功能'),
               // 已成功导入且不在「中」态即可进入功能页（含导出完成后的 done 态，
               // 否则用户从导出页返回后入口会全部置灰、无路可走）。
               _FeatureGrid(enabled: state.imported != null && !state.busy),
@@ -146,7 +137,7 @@ class _DropOverlay extends StatelessWidget {
                 size: 48,
                 color: Colors.white,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppTokens.spaceMd),
               Text(
                 '松开以导入图片',
                 style: Theme.of(
@@ -166,76 +157,84 @@ class _ImportCard extends StatelessWidget {
     required this.caps,
     required this.state,
     required this.onImport,
+    required this.onClear,
   });
 
   final PlatformCapabilities caps;
   final EditorState state;
   final VoidCallback onImport;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final hints = <String>[
-      if (caps.dragDropImport) '支持拖拽导入',
-    ];
+    final hints = <String>[if (caps.dragDropImport) '支持拖拽导入'];
     final imported = state.imported;
     final decoded = state.decoded;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '导入图片',
-                        style: Theme.of(context).textTheme.titleMedium,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '导入图片',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTokens.ink1,
+                        letterSpacing: -0.2,
                       ),
-                      if (hints.isNotEmpty)
-                        Text(
-                          hints.join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (hints.isNotEmpty) ...[
+                      const SizedBox(height: AppTokens.spaceXs),
+                      Text(
+                        hints.join(' · '),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTokens.ink3,
                         ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                FilledButton.icon(
-                  onPressed: state.busy ? null : onImport,
-                  icon: const Icon(Icons.file_open),
-                  label: const Text('选择文件'),
-                ),
-              ],
-            ),
-            if (state.busy) ...[
-              const Divider(height: 24),
-              const LinearProgressIndicator(),
-              const SizedBox(height: 8),
-              Text(state.phase.label),
+              ),
+              const SizedBox(width: AppTokens.spaceMd),
+              GradientButton.icon(
+                onPressed: state.busy ? null : onImport,
+                icon: const Icon(Icons.file_open, size: 17),
+                label: const Text('选择文件'),
+                expanded: false,
+              ),
             ],
-            if (state.failure != null) ...[
-              const Divider(height: 24),
-              _ImportFailure(failure: state.failure!, onRetry: onImport),
-            ],
-            if (imported != null && decoded != null) ...[
-              const Divider(height: 24),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.image_outlined),
-                title: Text(imported.fileName),
-                subtitle: Text(
+          ),
+          if (state.busy) ...[
+            const Divider(height: AppTokens.spaceXxl),
+            const LinearProgressIndicator(),
+            const SizedBox(height: AppTokens.spaceSm),
+            Text(state.phase.label),
+          ],
+          if (state.failure != null) ...[
+            const Divider(height: AppTokens.spaceXxl),
+            _ImportFailure(failure: state.failure!, onRetry: onImport),
+          ],
+          if (imported != null && decoded != null) ...[
+            const Divider(height: AppTokens.spaceXxl),
+            AppImageTile(
+              previewPng: decoded.previewPng,
+              title: imported.fileName,
+              subtitle:
                   '${imported.format?.displayName ?? '未知格式'} · ${imported.sizeDisplay}'
                   ' · ${decoded.sourceSize.width}×${decoded.sourceSize.height}'
                   '${imported.isAnimated ? ' · 动图' : ''}'
                   '${imported.format?.supportsAlpha == true ? ' · 含透明通道' : ''}',
-                ),
-              ),
-            ],
+              onRemove: onClear,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -255,7 +254,7 @@ class _ImportFailure extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(Icons.error_outline, color: scheme.error),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppTokens.spaceMd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,7 +263,7 @@ class _ImportFailure extends StatelessWidget {
                 '${failure.code.code} ${failure.message}',
                 style: TextStyle(color: scheme.error),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppTokens.spaceSm),
               OutlinedButton(onPressed: onRetry, child: const Text('重新选择')),
             ],
           ),
@@ -281,6 +280,13 @@ class _FeatureGrid extends StatelessWidget {
   final bool enabled;
 
   static const _items = <_FeatureItem>[
+    _FeatureItem(
+      Icons.auto_awesome_mosaic_outlined,
+      '批量处理',
+      AppRoutes.pipeline,
+      // 批量页自带选图，不依赖首页先导入单图。
+      alwaysEnabled: true,
+    ),
     _FeatureItem(Icons.crop, '裁剪', AppRoutes.crop),
     _FeatureItem(Icons.photo_size_select_large, '尺寸与比例', AppRoutes.resize),
     _FeatureItem(Icons.swap_horiz, '格式转换', AppRoutes.exportPanel),
@@ -294,15 +300,15 @@ class _FeatureGrid extends StatelessWidget {
       crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
+      mainAxisSpacing: AppTokens.spaceSm,
+      crossAxisSpacing: AppTokens.spaceSm,
       childAspectRatio: 2.6,
       children: [
         for (final item in _items)
           _FeatureCard(
             icon: item.icon,
             title: item.title,
-            enabled: enabled,
+            enabled: item.alwaysEnabled || enabled,
             onTap: () => context.push(item.route),
           ),
       ],
@@ -311,14 +317,24 @@ class _FeatureGrid extends StatelessWidget {
 }
 
 class _FeatureItem {
-  const _FeatureItem(this.icon, this.title, this.route);
+  const _FeatureItem(
+    this.icon,
+    this.title,
+    this.route, {
+    this.alwaysEnabled = false,
+  });
 
   final IconData icon;
   final String title;
   final String route;
+
+  /// 批量页自带选图，无需首页先导入即可进入。
+  final bool alwaysEnabled;
 }
 
 class _FeatureCard extends StatelessWidget {
+  static const _titleWeight = FontWeight(620);
+
   const _FeatureCard({
     required this.icon,
     required this.title,
@@ -333,29 +349,39 @@ class _FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).disabledColor;
-    return Card(
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(12),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(color: color),
+    final color = enabled ? AppTokens.ink1 : AppTokens.ink4;
+    return PressScale(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMd + 1,
+          vertical: AppTokens.spaceMd,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+            child: Row(
+              children: [
+                Opacity(
+                  opacity: enabled ? 1 : 0.4,
+                  child: AppIconBadge(icon, size: 42),
                 ),
-              ),
-            ],
+                const SizedBox(width: AppTokens.spaceSm + 3),
+                Flexible(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: _titleWeight,
+                      color: color,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

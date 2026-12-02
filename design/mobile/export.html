@@ -3,55 +3,76 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>导出 · 图片格式工厂移动端设计稿</title>
+<title>格式转换 · 图片格式工厂移动端设计稿</title>
 <link rel="stylesheet" href="shared.css">
 </head>
 <body class="detail">
 <div class="topbar detail-topbar">
-  <a class="back-link" href="index.html"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>返回目录</a>
-  <h1>导出</h1>
-  <p>④ 导出页 · 格式与压缩</p>
+  <a class="back-link" href="../index.html"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>返回设计稿目录</a>
+  <h1>格式转换</h1>
+  <p>④ 格式转换 · 格式与压缩</p>
 </div>
 <div class="detail-stage">
-  <div class="phone">
-  <div class="notch"></div>
-  <div class="statusbar"><span>9:41</span><span class="sb-right"><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10v4"/></svg></span></div>
-  <div class="appbar"><h2>导出</h2></div>
-  <div class="screen">
-      <div class="card">
-        <div class="list-row" style="border:0">
-          <div class="li"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div>
-          <div class="lt"><b>photo_01.png</b><small>PNG · 1200 × 800 · 480 KB</small></div>
+  <div class="state-pair">
+    <div class="state-unit">
+      <div class="cap"><em>A</em> 进入即选图 · 空态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>格式转换</h2></div>
+        <div class="screen">
+          <div class="card" style="padding:14px">
+            <div class="pick-empty" style="min-height:96px;border:0">
+              <div class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg></div>
+              <b>选择一张图片转换格式</b>
+            </div>
+          </div>
+          <div class="section-title">输出格式</div>
+          <div class="chips">
+            <span class="chip active">JPEG</span><span class="chip disabled">PNG</span><span class="chip disabled">BMP</span><span class="chip disabled">WebP</span><span class="chip disabled">ICO</span><span class="chip disabled">TIFF</span><span class="chip disabled">GIF</span>
+          </div>
+          <div class="card disabled">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:640"><span>质量</span><span style="color:var(--brand-purple)">85</span></div>
+            <div class="slider"></div>
+            <div class="section-title" style="margin-bottom:7px">色度抽样</div>
+            <div class="seg"><button class="active">体积优先</button><button>保留色彩</button></div>
+            <p class="shot-note">4:2:0 · 体积更小，网页与照片常用</p>
+          </div>
+          <div class="estimate"><div class="top"><b>预估体积</b><strong>—</strong></div><small>选图后显示预估结果</small></div>
+          <button class="btn btn-primary" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>导出 JPEG</button>
         </div>
       </div>
-      <div class="card">
-        <div class="list-row" style="border:0">
-          <div class="li"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg></div>
-          <div class="lt"><b>已裁剪 1200 × 800</b><small>导出内容为选区范围，非整图</small></div>
-          <span style="font-size:12px;color:var(--brand-purple);font-weight:550">还原整图</span>
+    </div>
+    <div class="state-unit">
+      <div class="cap"><em>B</em> 选图后 · 编辑态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>格式转换</h2></div>
+        <div class="screen">
+          <div class="card">
+            <div class="img-tile">
+              <div class="thumb"><img src="assets/thumb-export.jpg" alt="缩略图"></div>
+              <div class="info"><b>Camera_XHS_178271271924210…</b><small>JPEG · 1080×1440 · 750.0 KB</small></div>
+              <button class="del"><svg viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+            </div>
+          </div>
+          <div class="section-title">输出格式</div>
+          <div class="chips">
+            <span class="chip active">JPEG</span><span class="chip">PNG</span><span class="chip">BMP</span><span class="chip">WebP</span><span class="chip">ICO</span><span class="chip">TIFF</span><span class="chip">GIF</span>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:640"><span>质量</span><span style="color:var(--brand-purple)">85</span></div>
+            <div class="slider"></div>
+            <div class="section-title" style="margin-bottom:7px">色度抽样</div>
+            <div class="seg"><button class="active">体积优先</button><button>保留色彩</button></div>
+            <p class="shot-note">4:2:0 · 体积更小，网页与照片常用</p>
+          </div>
+          <div class="estimate"><div class="top"><b>预估体积</b><strong>约 210.8 KB</strong></div><small>源文件 750.0 KB · 压缩 72%</small></div>
+          <button class="btn btn-primary"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>导出 JPEG</button>
         </div>
       </div>
-      <div class="section-title">输出格式</div>
-      <div class="chips">
-        <span class="chip active">JPEG</span><span class="chip">PNG</span><span class="chip">BMP</span><span class="chip">WebP</span><span class="chip">TIFF</span><span class="chip">GIF</span>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:640"><span>质量</span><span style="color:var(--brand-purple)">85</span></div>
-        <div class="slider"></div>
-        <div class="section-title" style="margin-bottom:7px">色度抽样</div>
-        <div class="seg"><button class="active">4:2:0</button><button>4:4:4</button></div>
-        <p class="note">体积更小，网页与照片常用</p>
-      </div>
-      <div class="card tint" style="padding:13px 16px">
-        <div class="list-row" style="border:0">
-          <div class="lt"><b>预估体积</b><small>按 512px 采样外推，小体积时误差偏大</small></div>
-          <span style="font-size:14px;color:var(--brand-deep);font-weight:700">≈ 320 KB</span>
-        </div>
-      </div>
-      <button class="btn btn-primary"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>导出 JPEG</button>
+    </div>
   </div>
-</div>
-  <div class="screen-label">④ 导出页 · 格式与压缩</div>
+  <div class="screen-label">④ 格式转换 · 空态 A / 编辑态 B</div>
 </div>
 </body>
 </html>

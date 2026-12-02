@@ -118,6 +118,8 @@ class BatchItem {
     required this.fileName,
     required this.sourceBytes,
     this.animated = false,
+    this.format,
+    this.previewPng,
   });
 
   final int id;
@@ -126,6 +128,12 @@ class BatchItem {
 
   /// 源是否为动图（决定 GIF 动图导出是否生效）。
   final bool animated;
+
+  /// 源格式，仅用于列表副标题展示。
+  final ImageFormat? format;
+
+  /// 选图时生成的缩略图，供列表与统一图片卡片复用。
+  final Uint8List? previewPng;
 }
 
 /// 单个输入的导出结果。

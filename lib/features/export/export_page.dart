@@ -15,6 +15,8 @@ import '../../core/image/ico_packer.dart';
 import '../../core/image/image_format.dart';
 import '../../core/image/image_header_probe.dart';
 import '../../services/file/export_service.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -111,7 +113,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(editorControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('导出')),
+      appBar: AppBar(title: const Text('格式转换')),
       body: switch (state.stage) {
         EditorStage.empty => _EmptyView(
           onPick: () => _controller.pickAndLoad(),
@@ -263,7 +265,13 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           children: [
             Text('质量', style: Theme.of(context).textTheme.titleSmall),
             const Spacer(),
-            Text('$_quality'),
+            Text(
+              '$_quality',
+              style: const TextStyle(
+                color: AppTokens.brandPurple,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
         Slider(
@@ -313,35 +321,29 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     final hasSemiTransparent = state.decoded!.hasSemiTransparent;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppTokens.spaceLg),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.image_outlined),
-            title: Text(imported.fileName, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '${sourceFormat?.displayName ?? '未知格式'} · '
-              '${size.width}×${size.height} · ${imported.sizeDisplay}',
-            ),
+        AppCard(
+          child: AppImageTile(
+            previewPng: state.decoded!.previewPng,
+            title: imported.fileName,
+            subtitle:
+                '${sourceFormat?.displayName ?? '未知格式'} · '
+                '${size.width}×${size.height} · ${imported.sizeDisplay}',
           ),
         ),
         // 裁剪状态必须显式告知：从首页直接进导出时，用户未必记得图已被裁过
         if (state.hasCrop && cropArea != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              dense: true,
-              leading: Icon(
-                state.cropShape == CropShape.circle
-                    ? Icons.circle_outlined
-                    : Icons.crop,
-                size: 20,
-              ),
-              title: Text(
-                '已裁剪 ${cropArea.width} × ${cropArea.height}'
-                '${state.cropShape == CropShape.circle ? '（圆形）' : ''}',
-              ),
-              subtitle: const Text('导出内容为选区范围，非整图'),
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: AppListTile(
+              icon: state.cropShape == CropShape.circle
+                  ? Icons.circle_outlined
+                  : Icons.crop,
+              title:
+                  '已裁剪 ${cropArea.width} × ${cropArea.height}'
+                  '${state.cropShape == CropShape.circle ? '（圆形）' : ''}',
+              subtitle: '导出内容为选区范围，非整图',
               trailing: TextButton(
                 onPressed: _controller.resetCrop,
                 child: const Text('还原整图'),
@@ -351,16 +353,14 @@ class _ExportPageState extends ConsumerState<ExportPage> {
         ],
         // 尺寸变更同样要显式告知：用户可能先调尺寸再去裁剪，回来时已忘记
         if (state.hasResize) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.photo_size_select_large, size: 20),
-              title: Text(
-                '已调整为 ${state.resize!.width} × ${state.resize!.height}'
-                '（${state.resize!.mode.label}）',
-              ),
-              subtitle: const Text('导出内容按目标尺寸缩放，非原图分辨率'),
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: AppListTile(
+              icon: Icons.photo_size_select_large,
+              title:
+                  '已调整为 ${state.resize!.width} × ${state.resize!.height}'
+                  '（${state.resize!.mode.label}）',
+              subtitle: '导出内容按目标尺寸缩放，非原图分辨率',
               trailing: TextButton(
                 onPressed: _controller.resetResize,
                 child: const Text('还原原始尺寸'),
@@ -368,17 +368,19 @@ class _ExportPageState extends ConsumerState<ExportPage> {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        Text('输出格式', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppTokens.spaceLg),
+        const SectionLabel('输出格式'),
         Wrap(
-          spacing: 8,
+          spacing: AppTokens.spaceSm,
+          runSpacing: AppTokens.spaceSm,
           children: [
             for (final format in allowed)
-              ChoiceChip(
-                label: Text(format.displayName),
+              AppChoiceChip(
+                label: format.displayName,
                 selected: format == target,
                 onSelected: (_) {
+                  // ChoiceChip 再点已选项仍会回调；生效格式没变就不重复编码体积。
+                  if (format == target) return;
                   setState(() => _chosenFormat = format);
                   _scheduleEstimate();
                 },
@@ -386,113 +388,155 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           ],
         ),
         if (target == ImageFormat.jpeg) ...[
-          const SizedBox(height: 16),
-          _qualityControl(),
-          const SizedBox(height: 4),
-          Text('色度抽样', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          SegmentedButton<JpegChromaOption>(
-            segments: [
-              for (final option in JpegChromaOption.values)
-                ButtonSegment(value: option, label: Text(option.label)),
-            ],
-            selected: {_jpegChroma},
-            onSelectionChanged: (value) {
-              setState(() => _jpegChroma = value.first);
-              _scheduleEstimate();
-            },
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _jpegChroma.description,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-        if (target == ImageFormat.webp) ...[
-          const SizedBox(height: 16),
-          _qualityControl(),
-          const SizedBox(height: 4),
-          Text(
-            'WebP 质量参数与 JPEG 一致：1 体积最小，100 画质最好；'
-            '支持透明通道，同画质下通常比 JPEG 小',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-        if (target == ImageFormat.png) ...[
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Text('压缩级别', style: Theme.of(context).textTheme.titleSmall),
-              const Spacer(),
-              Text('$_pngLevel'),
-            ],
-          ),
-          Slider(
-            value: _pngLevel.toDouble(),
-            min: 0,
-            max: 9,
-            divisions: 9,
-            label: '$_pngLevel',
-            onChanged: (value) {
-              setState(() => _pngLevel = value.round());
-              _scheduleEstimate();
-            },
-          ),
-          Text(
-            '0 = 不压缩最快，9 = 最高压缩最慢；无损，不影响画质',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _pngPalette && !hasSemiTransparent,
-            onChanged: hasSemiTransparent
-                ? null
-                : (value) {
-                    setState(() => _pngPalette = value);
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _qualityControl(),
+                const SizedBox(height: AppTokens.spaceSm),
+                Text('色度抽样', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: AppTokens.spaceSm),
+                SegmentedButton<JpegChromaOption>(
+                  segments: [
+                    for (final option in JpegChromaOption.values)
+                      ButtonSegment(
+                        value: option,
+                        label: Text(
+                          option == JpegChromaOption.yuv420 ? '体积优先' : '保留色彩',
+                        ),
+                      ),
+                  ],
+                  selected: {_jpegChroma},
+                  onSelectionChanged: (value) {
+                    final next = value.first;
+                    if (next == _jpegChroma) return;
+                    setState(() => _jpegChroma = next);
                     _scheduleEstimate();
                   },
-            title: const Text('调色板压缩（PNG8）'),
-            subtitle: Text(
-              hasSemiTransparent
-                  ? '源图含半透明像素，PNG8 会把半透明压成硬边，已禁用'
-                  : '最多 256 色，有损，体积显著减小',
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                const SizedBox(height: AppTokens.spaceXs),
+                Text(
+                  '${_jpegChroma.label} · ${_jpegChroma.description}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
           ),
         ],
-        if (target == ImageFormat.ico)
+        if (target == ImageFormat.webp) ...[
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _qualityControl(),
+                const SizedBox(height: AppTokens.spaceXs),
+                Text(
+                  'WebP 质量参数与 JPEG 一致：1 体积最小，100 画质最好；'
+                  '支持透明通道，同画质下通常比 JPEG 小',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (target == ImageFormat.png) ...[
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text('压缩级别', style: Theme.of(context).textTheme.titleSmall),
+                    const Spacer(),
+                    Text(
+                      '$_pngLevel',
+                      style: const TextStyle(
+                        color: AppTokens.brandPurple,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _pngLevel.toDouble(),
+                  min: 0,
+                  max: 9,
+                  divisions: 9,
+                  label: '$_pngLevel',
+                  onChanged: (value) {
+                    setState(() => _pngLevel = value.round());
+                    _scheduleEstimate();
+                  },
+                ),
+                Text(
+                  '0 = 不压缩最快，9 = 最高压缩最慢；无损，不影响画质',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppTokens.spaceSm),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: _pngPalette && !hasSemiTransparent,
+                  onChanged: hasSemiTransparent
+                      ? null
+                      : (value) {
+                          setState(() => _pngPalette = value);
+                          _scheduleEstimate();
+                        },
+                  title: const Text('调色板压缩（PNG8）'),
+                  subtitle: Text(
+                    hasSemiTransparent
+                        ? '源图含半透明像素，PNG8 会把半透明压成硬边，已禁用'
+                        : '最多 256 色，有损，体积显著减小',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (target == ImageFormat.ico) ...[
+          const SizedBox(height: AppTokens.spaceLg),
           _IcoSizeSection(
             width: size.width,
             height: size.height,
             selected: icoSelected,
             onToggle: (option, on) => _toggleIcoSize(option, on, icoSelected),
           ),
+        ],
         if (target == ImageFormat.gif &&
             imported.isAnimated &&
-            ref.read(capabilitiesProvider).animatedReencode)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _exportAnimation,
-            onChanged: (value) => setState(() => _exportAnimation = value),
-            title: const Text('导出为动图'),
-            subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
+            ref.read(capabilitiesProvider).animatedReencode) ...[
+          const SizedBox(height: AppTokens.spaceLg),
+          AppCard(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: _exportAnimation,
+              onChanged: (value) => setState(() => _exportAnimation = value),
+              title: const Text('导出为动图'),
+              subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
+            ),
           ),
+        ],
         for (final hint in hints) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTokens.spaceMd),
           _HintBar(text: hint),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppTokens.spaceLg),
         _EstimateBar(
           estimate: _estimate,
           estimating: _estimating,
           sourceBytes: imported.bytes.length,
         ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
+        const SizedBox(height: AppTokens.spaceSm),
+        GradientButton.icon(
           // 无可生成尺寸时禁用：否则会以「缩小尺寸」的错误文案失败
           onPressed: target == ImageFormat.ico && icoSelected.isEmpty
               ? null
@@ -527,49 +571,63 @@ class _EstimateBar extends StatelessWidget {
     // ICO 不预估，整块隐藏；计算中保留标题，避免布局在出现/消失之间跳动
     if (!estimating && estimate == null) return const SizedBox.shrink();
 
+    late final Widget content;
     if (estimating) {
       // 刻意不用无限旋转的进度指示器：估算常在参数微调时反复触发，
       // 转圈反而比一行文字更打扰；也让组件测试能正常 settle。
-      return Row(
+      content = Row(
         children: [
           Text('预估体积', style: theme.textTheme.titleSmall),
           const Spacer(),
           Text('计算中…', style: theme.textTheme.bodySmall),
         ],
       );
-    }
-
-    final value = estimate!;
-    final String ratio;
-    if (sourceBytes > 0) {
-      final delta = (value - sourceBytes) / sourceBytes;
-      final percent = (delta.abs() * 100).round();
-      ratio = delta <= 0 ? '压缩 $percent%' : '增大 $percent%';
     } else {
-      ratio = '';
+      final value = estimate!;
+      final String ratio;
+      if (sourceBytes > 0) {
+        final delta = (value - sourceBytes) / sourceBytes;
+        final percent = (delta.abs() * 100).round();
+        ratio = delta <= 0 ? '压缩 $percent%' : '增大 $percent%';
+      } else {
+        ratio = '';
+      }
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text('预估体积', style: theme.textTheme.titleSmall),
+              const Spacer(),
+              Text(
+                '约 ${formatBytes(value)}',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: AppTokens.brandDeep,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceXs),
+          Text(
+            [
+              '源文件 ${formatBytes(sourceBytes)}',
+              if (ratio.isNotEmpty) ratio,
+              // 采样外推在高压缩比的小图上误差最大，按 PRD 四.7 加注
+              if (value < 50 * 1024) '小体积误差较大',
+            ].join(' · '),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text('预估体积', style: theme.textTheme.titleSmall),
-            const Spacer(),
-            Text('约 ${formatBytes(value)}'),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          [
-            '源文件 ${formatBytes(sourceBytes)}',
-            if (ratio.isNotEmpty) ratio,
-            // 采样外推在高压缩比的小图上误差最大，按 PRD 四.7 加注
-            if (value < 50 * 1024) '小体积误差较大',
-          ].join(' · '),
-          style: theme.textTheme.bodySmall,
-        ),
-      ],
+    return AppCard(
+      tinted: true,
+      padding: const EdgeInsets.all(AppTokens.spaceMd),
+      child: content,
     );
   }
 }
@@ -589,26 +647,22 @@ class _HintBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return AppCard(
+      tinted: true,
+      padding: const EdgeInsets.all(AppTokens.spaceMd),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          const Icon(
             Icons.info_outline,
             size: 18,
-            color: scheme.onSecondaryContainer,
+            color: AppTokens.brandPurple,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppTokens.spaceSm),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(color: scheme.onSecondaryContainer),
+              style: const TextStyle(color: AppTokens.brandDeep),
             ),
           ),
         ],
@@ -644,45 +698,46 @@ class _IcoSizeSection extends StatelessWidget {
       note = '每个尺寸独立重采样，打包为单个 .ico 文件';
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 16),
-        Text('图标尺寸', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final option in icoSizeOptions)
-              Tooltip(
-                message: canRenderIcoSize(option, width: width, height: height)
-                    ? '$option×$option'
-                    : '原图小于该尺寸，无法生成',
-                child: FilterChip(
-                  label: Text('$option'),
-                  selected: selected.contains(option),
-                  onSelected:
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionLabel('图标尺寸', bottom: AppTokens.spaceSm),
+          Wrap(
+            spacing: AppTokens.spaceSm,
+            runSpacing: AppTokens.spaceSm,
+            children: [
+              for (final option in icoSizeOptions)
+                Tooltip(
+                  message:
                       canRenderIcoSize(option, width: width, height: height)
-                      ? (on) => onToggle(option, on)
-                      : null,
+                      ? '$option×$option'
+                      : '原图小于该尺寸，无法生成',
+                  child: AppChoiceChip(
+                    label: '$option',
+                    selected: selected.contains(option),
+                    onSelected:
+                        canRenderIcoSize(option, width: width, height: height)
+                        ? (on) => onToggle(option, on)
+                        : null,
+                  ),
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(note, style: Theme.of(context).textTheme.bodySmall),
-        // 多尺寸 ICO 用看图软件打开通常只显示一张——那是查看器的行为，
-        // 文件里确实写入了全部尺寸。不说明清楚会被当成导出失败。
-        if (selected.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            '看图软件打开 .ico 通常只显示其中一张，这是查看器的行为；'
-            '文件内已写入 ${selected.length} 个尺寸。',
-            style: Theme.of(context).textTheme.bodySmall,
+            ],
           ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(note, style: Theme.of(context).textTheme.bodySmall),
+          // 多尺寸 ICO 用看图软件打开通常只显示一张——那是查看器的行为，
+          // 文件里确实写入了全部尺寸。不说明清楚会被当成导出失败。
+          if (selected.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.spaceXs),
+            Text(
+              '看图软件打开 .ico 通常只显示其中一张，这是查看器的行为；'
+              '文件内已写入 ${selected.length} 个尺寸。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -693,28 +748,12 @@ class _EmptyView extends StatelessWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.image_outlined,
-            size: 56,
-            color: Theme.of(context).disabledColor,
-          ),
-          const SizedBox(height: 16),
-          const Text('尚未选择图片'),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onPick,
-            icon: const Icon(Icons.file_open),
-            label: const Text('选择图片'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppEmptyState(
+    icon: Icons.image_outlined,
+    message: '尚未选择图片',
+    actionLabel: '选择图片',
+    onAction: onPick,
+  );
 }
 
 class _BusyView extends StatelessWidget {
@@ -723,18 +762,7 @@ class _BusyView extends StatelessWidget {
   final EditorState state;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(width: 240, child: LinearProgressIndicator()),
-          const SizedBox(height: 16),
-          Text(state.phase.label),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBusyState(label: state.phase.label);
 }
 
 class _DoneView extends StatelessWidget {
@@ -750,25 +778,28 @@ class _DoneView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppTokens.spaceXxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_outline, size: 56, color: scheme.primary),
-            const SizedBox(height: 16),
+            const Icon(
+              Icons.check_circle_outline,
+              size: 56,
+              color: AppTokens.success,
+            ),
+            const SizedBox(height: AppTokens.spaceLg),
             const Text('导出完成'),
             if (savedPath != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppTokens.spaceSm),
               Text(
                 displaySavedPath(savedPath),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: AppTokens.spaceXxl),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -776,8 +807,12 @@ class _DoneView extends StatelessWidget {
                   onPressed: onContinue,
                   child: const Text('继续编辑'),
                 ),
-                const SizedBox(width: 12),
-                FilledButton(onPressed: onFinish, child: const Text('完成')),
+                const SizedBox(width: AppTokens.spaceMd),
+                GradientButton(
+                  onPressed: onFinish,
+                  expanded: false,
+                  child: const Text('完成'),
+                ),
               ],
             ),
           ],
@@ -807,22 +842,22 @@ class _FailureView extends StatelessWidget {
     final isExportError = failure?.code.isExportError ?? false;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppTokens.spaceXxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline, size: 48, color: scheme.error),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.spaceLg),
             Text(
               failure?.code.code ?? AppErrorCode.corruptedFile.code,
               style: TextStyle(color: scheme.error),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.spaceSm),
             Text(
               failure?.message ?? AppErrorCode.corruptedFile.userMessage,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppTokens.spaceXxl),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -831,9 +866,10 @@ class _FailureView extends StatelessWidget {
                   child: Text(isExportError ? '返回修改' : '重新选择'),
                 ),
                 if (isExportError) ...[
-                  const SizedBox(width: 12),
-                  FilledButton(
+                  const SizedBox(width: AppTokens.spaceMd),
+                  GradientButton(
                     onPressed: onRetryExport,
+                    expanded: false,
                     child: const Text('重试'),
                   ),
                 ],

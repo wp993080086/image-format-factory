@@ -17,8 +17,16 @@ enum CropAspect {
   free('自由', null),
   square('1:1', 1),
   ratio4x3('4:3', 4 / 3),
+  ratio3x4('3:4', 3 / 4),
   ratio3x2('3:2', 3 / 2),
-  ratio16x9('16:9', 16 / 9);
+  ratio2x3('2:3', 2 / 3),
+  ratio16x9('16:9', 16 / 9),
+  ratio9x16('9:16', 9 / 16),
+  ratio4x5('4:5', 4 / 5),
+  ratio5x4('5:4', 5 / 4),
+  ratio2x1('2:1', 2),
+  ratio1x2('1:2', 1 / 2),
+  ratio21x9('21:9', 21 / 9);
 
   const CropAspect(this.label, this.ratio);
 
@@ -113,6 +121,17 @@ class CropSelection {
   double get bottom => top + height;
   double get centerX => left + width / 2;
   double get centerY => top + height / 2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CropSelection &&
+      other.left == left &&
+      other.top == top &&
+      other.width == width &&
+      other.height == height;
+
+  @override
+  int get hashCode => Object.hash(left, top, width, height);
 
   /// 宽高比。
   double get aspectRatio => height == 0 ? 1 : width / height;

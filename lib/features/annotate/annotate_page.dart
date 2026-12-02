@@ -12,6 +12,8 @@ import '../../app/router.dart';
 import '../../core/image/annotation.dart';
 import '../../core/image/cjk_text.dart';
 import '../../core/image/image_header_probe.dart';
+import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -26,73 +28,64 @@ class AnnotatePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(editorControllerProvider);
     void onPick() => ref.read(editorControllerProvider.notifier).pickAndLoad();
-    return Scaffold(
-      // 键盘弹出时不压缩画布，否则图片会跟着重新适配、比例位置全变；
-      // 文字编辑弹窗自身会按 viewInsets 上移，不受这里影响。
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: const Text('标注'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: FilledButton.icon(
-              onPressed: state.canEdit
-                  ? () => context.push(AppRoutes.exportPanel)
+    return PopScope(
+      // 画布手势密集，禁用系统边缘返回，避免误触；顶部按钮仍可主动返回。
+      canPop: false,
+      child: Scaffold(
+        // 键盘弹出时不压缩画布，否则图片会跟着重新适配、比例位置全变；
+        // 文字编辑弹窗自身会按 viewInsets 上移，不受这里影响。
+        resizeToAvoidBottomInset: false,
+        appBar: AppBar(
+          title: const Text('标注'),
+          leading: BackButton(onPressed: () => context.pop()),
+          actions: [
+            IconButton(
+              tooltip: '上一步 (Ctrl+Z)',
+              icon: const Icon(Icons.undo),
+              onPressed: ref.read(editorControllerProvider.notifier).canUndo
+                  ? ref.read(editorControllerProvider.notifier).undo
                   : null,
-              icon: const Icon(Icons.arrow_forward, size: 18),
-              label: const Text('导出'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
             ),
+            IconButton(
+              tooltip: '下一步 (Ctrl+Shift+Z)',
+              icon: const Icon(Icons.redo),
+              onPressed: ref.read(editorControllerProvider.notifier).canRedo
+                  ? ref.read(editorControllerProvider.notifier).redo
+                  : null,
+            ),
+            IconButton(
+              tooltip: '删除',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: state.selectedAnnotation == null
+                  ? null
+                  : () => ref
+                        .read(editorControllerProvider.notifier)
+                        .removeAnnotation(state.selectedAnnotation!),
+            ),
+            IconButton(
+              tooltip: '清空',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: state.annotations.isEmpty
+                  ? null
+                  : () => ref
+                        .read(editorControllerProvider.notifier)
+                        .clearAnnotations(),
+            ),
+          ],
+        ),
+        body: switch (state.stage) {
+          EditorStage.empty => _EmptyView(onPick: onPick),
+          EditorStage.detecting ||
+          EditorStage.decoding => AppBusyState(label: state.phase.label),
+          EditorStage.editable => _AnnotateEditor(
+            key: ValueKey(
+              'anno-${state.decoded!.sourceSize.width}x${state.decoded!.sourceSize.height}',
+            ),
+            state: state,
           ),
-          IconButton(
-            tooltip: '撤销 (Ctrl+Z)',
-            icon: const Icon(Icons.undo),
-            onPressed: ref.read(editorControllerProvider.notifier).canUndo
-                ? ref.read(editorControllerProvider.notifier).undo
-                : null,
-          ),
-          IconButton(
-            tooltip: '重做 (Ctrl+Shift+Z)',
-            icon: const Icon(Icons.redo),
-            onPressed: ref.read(editorControllerProvider.notifier).canRedo
-                ? ref.read(editorControllerProvider.notifier).redo
-                : null,
-          ),
-          IconButton(
-            tooltip: '删除选中标注',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: state.selectedAnnotation == null
-                ? null
-                : () => ref
-                      .read(editorControllerProvider.notifier)
-                      .removeAnnotation(state.selectedAnnotation!),
-          ),
-          IconButton(
-            tooltip: '清空标注',
-            icon: const Icon(Icons.delete_sweep_outlined),
-            onPressed: state.annotations.isEmpty
-                ? null
-                : () => ref
-                      .read(editorControllerProvider.notifier)
-                      .clearAnnotations(),
-          ),
-        ],
+          _ => Center(child: Text(state.failure?.message ?? '出错了，请重新选图')),
+        },
       ),
-      body: switch (state.stage) {
-        EditorStage.empty => _EmptyView(onPick: onPick),
-        EditorStage.detecting || EditorStage.decoding => const Center(
-          child: CircularProgressIndicator(),
-        ),
-        EditorStage.editable => _AnnotateEditor(
-          key: ValueKey(
-            'anno-${state.decoded!.sourceSize.width}x${state.decoded!.sourceSize.height}',
-          ),
-          state: state,
-        ),
-        _ => Center(child: Text(state.failure?.message ?? '出错了，请重新选图')),
-      },
     );
   }
 }
@@ -102,17 +95,11 @@ class _EmptyView extends StatelessWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.draw, size: 64, color: Colors.grey),
-        const SizedBox(height: 16),
-        const Text('先选一张图片开始标注'),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: onPick, child: const Text('选择图片')),
-      ],
-    ),
+  Widget build(BuildContext context) => AppEmptyState(
+    icon: Icons.draw,
+    message: '先选一张图片开始标注',
+    actionLabel: '选择图片',
+    onAction: onPick,
   );
 }
 
@@ -188,10 +175,9 @@ class _ColorSwatches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Wrap(
-      spacing: 12,
-      runSpacing: 12,
+      spacing: AppTokens.spaceMd,
+      runSpacing: AppTokens.spaceMd,
       children: [
         for (final argb in _kAnnotationColors)
           GestureDetector(
@@ -204,8 +190,8 @@ class _ColorSwatches extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: argb == selected
-                      ? theme.colorScheme.primary
-                      : theme.dividerColor,
+                      ? AppTokens.brandCyan
+                      : AppTokens.line,
                   width: argb == selected ? 3 : 1,
                 ),
               ),
@@ -629,14 +615,12 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                AppTextField(
                   controller: controller,
+                  label: '文字内容',
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: '文字内容',
-                    border: OutlineInputBorder(),
-                  ),
-                  textInputAction: TextInputAction.done,
+                  dense: false,
+                  inputAction: TextInputAction.done,
                   onSubmitted: (v) => Navigator.pop(
                     dialogContext,
                     _TextInput(v.trim(), colorArgb),
@@ -1022,26 +1006,30 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    // 与裁剪页一致：画布在上、控件统一收进底部面板；顶部只留四个操作按钮。
+    return Column(
       children: [
-        Column(
-          children: [
-            _buildToolbar(),
-            _buildViewBar(),
-            _buildBlurBar(),
-            Expanded(child: _buildCanvas()),
-          ],
-        ),
-        // 属性条浮在画布之上，不占布局高度；键盘弹出时图片尺寸不会跟着变。
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: SafeArea(
-            top: false,
-            left: false,
-            right: false,
-            child: _PropertyBar(),
+        Expanded(child: _buildCanvas()),
+        AppPanel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildToolbar(),
+              const SizedBox(height: AppTokens.spaceSm),
+              _buildViewBar(),
+              const SizedBox(height: AppTokens.spaceSm),
+              _buildBlurBar(),
+              const _PropertyBar(),
+              const SizedBox(height: AppTokens.spaceMd),
+              GradientButton.icon(
+                onPressed: widget.state.canEdit
+                    ? () => context.push(AppRoutes.exportPanel)
+                    : null,
+                icon: const Icon(Icons.arrow_forward),
+                label: const Text('下一步：导出'),
+              ),
+            ],
           ),
         ),
       ],
@@ -1051,40 +1039,33 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   /// 视图适配条：长图在「宽」模式下按视口宽度铺满、可上下拖动；
   /// 「适应」模式把整图塞进视口。切换即重置缩放/平移。
   Widget _buildViewBar() {
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).dividerColor),
+    return Row(
+      children: [
+        const Text(
+          '视图',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight(550),
+            color: AppTokens.ink2,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          const Text('视图', style: TextStyle(fontSize: 13)),
-          const SizedBox(width: 8),
-          SegmentedButton<_FitMode>(
-            segments: [
-              for (final m in _FitMode.values)
-                ButtonSegment(
-                  value: m,
-                  label: Text(m.label),
-                  icon: Icon(m.icon),
-                ),
-            ],
-            selected: {_fitMode},
-            onSelectionChanged: (v) => _setFitMode(v.first),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          ),
-          const Spacer(),
-          Text(
-            _fitMode == _FitMode.width ? '上下拖动查看' : '双指/滚轮缩放',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ),
+        const SizedBox(width: AppTokens.spaceSm),
+        SegmentedButton<_FitMode>(
+          segments: [
+            for (final m in _FitMode.values)
+              ButtonSegment(value: m, label: Text(m.label), icon: Icon(m.icon)),
+          ],
+          selected: {_fitMode},
+          onSelectionChanged: (v) => _setFitMode(v.first),
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        ),
+        const Spacer(),
+        Text(
+          _fitMode == _FitMode.width ? '上下拖动查看' : '双指/滚轮缩放',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 
@@ -1092,37 +1073,35 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   /// 0 表示关闭；导出时按同一强度做真实高斯模糊（见 blur.dart）。
   Widget _buildBlurBar() {
     final blur = widget.state.blur;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).dividerColor),
+    return Row(
+      children: [
+        const Icon(Icons.blur_on, size: 18, color: AppTokens.brandPurple),
+        const SizedBox(width: AppTokens.spaceSm),
+        const Text(
+          '整图模糊',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight(550),
+            color: AppTokens.ink2,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.blur_on, size: 18),
-          const SizedBox(width: 8),
-          const Text('整图模糊'),
-          const Spacer(),
-          SizedBox(
-            width: 200,
-            child: Slider(
-              value: blur.toDouble(),
-              min: 0,
-              max: 100,
-              divisions: 20,
-              label: blur == 0 ? '关' : '$blur',
-              onChanged: (v) => _controller.setBlur(v.round()),
-            ),
+        const Spacer(),
+        SizedBox(
+          width: 200,
+          child: Slider(
+            value: blur.toDouble(),
+            min: 0,
+            max: 100,
+            divisions: 20,
+            label: blur == 0 ? '关' : '$blur',
+            onChanged: (v) => _controller.setBlur(v.round()),
           ),
-          SizedBox(
-            width: 40,
-            child: Text(blur == 0 ? '关' : '$blur', textAlign: TextAlign.end),
-          ),
-        ],
-      ),
+        ),
+        SizedBox(
+          width: 40,
+          child: Text(blur == 0 ? '关' : '$blur', textAlign: TextAlign.end),
+        ),
+      ],
     );
   }
 
@@ -1147,17 +1126,16 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   Widget _buildToolbar() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(
         children: [
           // select 是「无工具激活」的内部态，不给独立按钮：
           // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
           for (final tool in _Tool.values.where((t) => t != _Tool.select))
             Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                label: Text(tool.label),
-                avatar: Icon(tool.icon, size: 16),
+              padding: const EdgeInsets.only(right: AppTokens.spaceSm - 2),
+              child: AppChoiceChip(
+                label: tool.label,
+                icon: tool.icon,
                 selected: _tool == tool,
                 // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
                 onSelected: (selected) =>
@@ -1247,11 +1225,11 @@ class _PropertyBar extends ConsumerWidget {
     final state = ref.watch(editorControllerProvider);
     final idx = state.selectedAnnotation;
     if (idx == null || idx >= state.annotations.length) {
-      return const SizedBox.shrink();
+      return _propertyPlaceholder();
     }
     final a = state.annotations[idx];
-    // 文字改色在编辑弹窗里完成，属性条没有可用控件时不留灰色空条。
-    if (a.type == AnnotationType.text) return const SizedBox.shrink();
+    // 文字改色在编辑弹窗里完成；占位行保持面板高度稳定，画布不会突然跳尺寸。
+    if (a.type == AnnotationType.text) return _propertyPlaceholder();
     final c = ref.read(editorControllerProvider.notifier);
     final color = Color(a.colorArgb);
     // 块上限按图片宽度给，避免高分辨率图的默认块超出滑块范围被夹回小值。
@@ -1261,10 +1239,9 @@ class _PropertyBar extends ConsumerWidget {
 
     return Container(
       height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppTokens.line)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1288,7 +1265,14 @@ class _PropertyBar extends ConsumerWidget {
                 width: 170,
                 child: Row(
                   children: [
-                    const Text('线宽'),
+                    const Text(
+                      '线宽',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight(550),
+                        color: AppTokens.ink2,
+                      ),
+                    ),
                     Expanded(
                       child: Slider(
                         value: a.strokeWidth.toDouble().clamp(1, 20),
@@ -1312,7 +1296,14 @@ class _PropertyBar extends ConsumerWidget {
                 width: 170,
                 child: Row(
                   children: [
-                    const Text('块'),
+                    const Text(
+                      '块',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight(550),
+                        color: AppTokens.ink2,
+                      ),
+                    ),
                     Expanded(
                       child: Slider(
                         value: a.mosaicBlock.toDouble().clamp(2, maxBlock),
@@ -1334,7 +1325,14 @@ class _PropertyBar extends ConsumerWidget {
                 width: 160,
                 child: Row(
                   children: [
-                    const Text('笔刷'),
+                    const Text(
+                      '笔刷',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight(550),
+                        color: AppTokens.ink2,
+                      ),
+                    ),
                     Expanded(
                       child: Slider(
                         value: a.brushRadius.toDouble().clamp(4, 60),
@@ -1357,6 +1355,17 @@ class _PropertyBar extends ConsumerWidget {
       ),
     );
   }
+
+  /// 未选中标注时的占位行：与属性条同高，避免面板高度跳变导致画布尺寸变化。
+  Widget _propertyPlaceholder() => const SizedBox(
+    height: 56,
+    child: Center(
+      child: Text(
+        '选中标注后可调整样式',
+        style: TextStyle(fontSize: 11.5, color: AppTokens.ink4),
+      ),
+    ),
+  );
 
   Future<void> _pickColor(
     BuildContext context,

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -89,11 +90,20 @@ class BatchController extends Notifier<BatchState> {
       for (final i in items) _dedupeKey(i.fileName, i.sourceBytes),
     };
     var skipped = 0;
+    final decoder = ref.read(decodeServiceProvider);
     for (final r in imports) {
       final key = _dedupeKey(r.fileName, r.bytes);
       if (!seen.add(key)) {
         skipped++;
         continue;
+      }
+      // 缩略图只在这里生成一次：列表卡片、结果列表都用同一份预览，
+      // 避免大规模图片在 UI isolate 里反复解码原图。
+      Uint8List? previewPng;
+      try {
+        previewPng = (await decoder.decodePreview(r.bytes))?.previewPng;
+      } catch (_) {
+        // 缩略图失败不影响批量处理本身。
       }
       items.add(
         BatchItem(
@@ -101,6 +111,8 @@ class BatchController extends Notifier<BatchState> {
           fileName: r.fileName,
           sourceBytes: r.bytes,
           animated: r.isAnimated,
+          format: r.format,
+          previewPng: previewPng,
         ),
       );
     }
