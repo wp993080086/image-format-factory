@@ -16,7 +16,8 @@ abstract final class AppRoutes {
   static const crop = '/crop';
   static const resize = '/resize';
 
-  /// 导出面板：格式转换与压缩合并为同一页面（PRD 四 / 五章、十三章）。
+  /// 导出面板：格式转换与压缩合并为同一页面（PRD 四 / 五章、十三章）；
+  /// 功能页（裁剪/尺寸/标注）导出时带 `?from=` 复用同一页面。
   static const exportPanel = '/export';
 
   /// 标注页（v0.5 / M3）：七类标注 + 拖动定位 + 手柄调整。
@@ -57,10 +58,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             'annotate' => EditorFeature.annotate,
             _ => null,
           };
-          // ?entry=<compress>：首页「图片压缩」入口，标题跟随入口文案
-          final title = state.uri.queryParameters['entry'] == 'compress'
-              ? '图片压缩'
-              : '格式转换';
+          // 功能页导出统一显示「导出」；首页「图片压缩」入口跟随入口文案
+          final title = from != null
+              ? '导出'
+              : state.uri.queryParameters['entry'] == 'compress'
+                  ? '图片压缩'
+                  : '格式转换';
           return ExportPage(source: from, title: title);
         },
       ),
