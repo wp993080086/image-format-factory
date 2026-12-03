@@ -33,7 +33,7 @@ class CropPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('裁剪'),
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: AppBackButton(onPressed: context.pop),
       ),
       body: switch (state.stage) {
         EditorStage.empty => _EmptyView(onPick: onPick),
@@ -346,12 +346,20 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     setState(() {});
   }
 
-  /// 还原：框回到图片可视范围，视图复位为适配。
+  /// 还原：框回到图片可视范围（比例锁定时按比例取最大内接尺寸，圆形保持正圆），
+  /// 视图复位为适配。
   void _resetCropAndFrame() {
     _scale = 1;
     _offset = Offset.zero;
     if (!_box.isEmpty) {
-      _frameSize = _maxFrameSize(_box);
+      final fit = _maxFrameSize(_box);
+      final ratio = _lockedRatio;
+      if (ratio != null) {
+        final w = math.min(fit.width, fit.height * ratio);
+        _frameSize = Size(w, w / ratio);
+      } else {
+        _frameSize = fit;
+      }
       _commitFrame(_box);
     }
     setState(() {});
@@ -595,6 +603,11 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
           _frameInitialized = true;
         }
         final frame = _frameRect(box);
+        // 压暗只作用于图片自身（选区外的图片部分），画布背景保持纯白
+        final imageRect = MatrixUtils.transformRect(
+          _viewMatrix(box),
+          Rect.fromLTWH(origin.dx, origin.dy, fit.width, fit.height),
+        );
         return Focus(
           key: const ValueKey('cropCanvas'),
           focusNode: _canvasFocus,
@@ -627,10 +640,9 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                   ),
                   child: Stack(
                     children: [
-                      // 留白地带：白色背景，便于看清图片边界、拖动手柄
-                      // （设计稿画布为浅灰 pageBg，实际观感偏灰，改为白色）
+                      // 留白地带：与页面背景同色（设计稿画布为浅灰 pageBg）
                       const Positioned.fill(
-                        child: ColoredBox(color: Colors.white),
+                        child: ColoredBox(color: AppTokens.pageBg),
                       ),
                       Transform(
                         transform: _viewMatrix(box),
@@ -657,6 +669,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                           child: CustomPaint(
                             painter: _SelectionPainter(
                               frame: frame,
+                              imageRect: imageRect,
                               shape: widget.state.cropShape,
                             ),
                           ),
@@ -944,15 +957,20 @@ class _InnerRectClipper extends CustomClipper<Rect> {
   bool shouldReclip(_InnerRectClipper oldClipper) => oldClipper.rect != rect;
 }
 
-/// 固定框绘制：框外压暗、边框、8 个手柄。
+/// 固定框绘制：图片区域内、选区外压暗（画布背景不压暗）、边框、8 个手柄。
 /// 框在画布坐标系里，不随图片变换，因此线宽与手柄半径恒定。
 class _SelectionPainter extends CustomPainter {
   const _SelectionPainter({
     required this.frame,
+    required this.imageRect,
     required this.shape,
   });
 
   final Rect frame;
+
+  /// 图片当前显示矩形（已含视图变换），压暗只画在它上面。
+  final Rect imageRect;
+
   final CropShape shape;
 
   @override
@@ -962,7 +980,7 @@ class _SelectionPainter extends CustomPainter {
         : (Path()..addRect(frame));
     final outside = Path.combine(
       PathOperation.difference,
-      Path()..addRect(Offset.zero & size),
+      Path()..addRect(imageRect),
       shapePath,
     );
     canvas.drawPath(outside, Paint()..color = const Color(0x42000000));
@@ -992,7 +1010,9 @@ class _SelectionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SelectionPainter old) =>
-      old.frame != frame || old.shape != shape;
+      old.frame != frame ||
+      old.imageRect != imageRect ||
+      old.shape != shape;
 }
 
 /// 空态（设计稿 crop.html 状态 A）：画布居中正方形虚线选图框 + 参数面板 + 导出。
@@ -1011,13 +1031,11 @@ class _EmptyView extends StatelessWidget {
             color: AppTokens.pageBg,
             padding: const EdgeInsets.all(AppTokens.spaceLg),
             alignment: Alignment.center,
-            // 正方形圆角虚线框：无底色，尽可能撑满画布，中央加号 + 引导文案
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: AppPickEmpty(
-                message: '选择一张图片开始裁剪',
-                onTap: onPick,
-              ),
+            // 圆角虚线框：无底色，撑满画布留白区，与编辑态图片区域等大，
+            // 中央加号 + 引导文案
+            child: AppPickEmpty(
+              message: '选择一张图片开始裁剪',
+              onTap: onPick,
             ),
           ),
         ),
