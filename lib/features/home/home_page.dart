@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../ui/app_tokens.dart';
-import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
 
 /// 首页：纯功能入口（设计稿 home.html / 设计规范 08 节）。
@@ -153,16 +152,24 @@ class _FeatureCardState extends State<_FeatureCard> {
       scale: _down ? 0.97 : 1,
       duration: AppTokens.durationFast,
       curve: AppTokens.ease,
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            onTapDown: (_) => setState(() => _down = true),
-            onTapUp: (_) => setState(() => _down = false),
-            onTapCancel: () => setState(() => _down = false),
-            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+      // 卡片装饰画在 InkWell 的 Ink 上，整张卡（含内边距区）都在命中范围内；
+      // 之前装饰在外层 AppCard、InkWell 包在 Padding 内，点边缘无响应
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapUp: (_) => setState(() => _down = false),
+          onTapCancel: () => setState(() => _down = false),
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: AppTokens.surface1,
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+              border: Border.all(color: AppTokens.line),
+              boxShadow: AppTokens.shadows,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
             child: Row(
               children: [
                 // 彩色渐变图标容器：46×46 / 圆角 14 / 白色线性图标 23px

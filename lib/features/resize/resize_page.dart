@@ -30,7 +30,10 @@ class ResizePage extends ConsumerWidget {
             .read(editorControllerProvider(EditorFeature.resize).notifier)
             .pickAndLoad();
     return Scaffold(
-      appBar: AppBar(title: const Text('尺寸与比例')),
+      appBar: AppBar(
+        title: const Text('尺寸与比例'),
+        leading: const AppBackButton(),
+      ),
       body: switch (state.stage) {
         EditorStage.empty => _EmptyView(onPick: onPick),
         EditorStage.detecting ||
@@ -509,13 +512,11 @@ class _EmptyView extends StatelessWidget {
             color: AppTokens.pageBg,
             padding: const EdgeInsets.all(AppTokens.spaceLg),
             alignment: Alignment.center,
-            // 正方形圆角虚线框：无底色，尽可能撑满画布，中央加号 + 引导文案
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: AppPickEmpty(
-                message: '选择一张图片调整尺寸',
-                onTap: onPick,
-              ),
+            // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
+            // 中央加号 + 引导文案
+            child: AppPickEmpty(
+              message: '选择一张图片调整尺寸',
+              onTap: onPick,
             ),
           ),
         ),

@@ -6,6 +6,22 @@ import 'package:flutter/services.dart';
 import 'app_tokens.dart';
 import 'line_icon.dart';
 
+/// 页顶返回按钮：「<」形 chevron（设计规范），替代默认的箭头 BackButton。
+class AppBackButton extends StatelessWidget {
+  const AppBackButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: '返回',
+      icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+      onPressed: onPressed ?? () => Navigator.maybePop(context),
+    );
+  }
+}
+
 /// 按压缩放：统一所有可点击元素的按压反馈（设计稿 :active scale）。
 class PressScale extends StatefulWidget {
   const PressScale({super.key, required this.child, this.scale = 0.97});
@@ -259,11 +275,11 @@ class AppBusyState extends StatelessWidget {
 }
 
 /// 空态点按拦截：功能页未选图时，点按面板里的按钮 / 配置控件统一提示，
-/// 而不是禁用后毫无响应。屏幕中央轻提示（bot_toast 纯 Dart Overlay 实现）。
+/// 而不是禁用后毫无响应。屏幕中间偏上的轻提示（bot_toast 纯 Dart Overlay 实现）。
 void showPickImageToast(BuildContext context) {
   BotToast.showText(
     text: '请先选择一张图片',
-    align: Alignment.center,
+    align: const Alignment(0, -0.15),
     duration: const Duration(milliseconds: 1500),
   );
 }
@@ -750,12 +766,16 @@ class AppChoiceChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.icon,
+    this.dense = false,
   });
 
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
   final IconData? icon;
+
+  /// 紧凑模式：更小的内边距与字号，多枚 chip 挤一行时用（批量页输出格式）
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -777,12 +797,12 @@ class AppChoiceChip extends StatelessWidget {
                 : AppTokens.lineStrong,
           ),
           labelStyle: TextStyle(
-            fontSize: 12.5,
+            fontSize: dense ? 12 : 12.5,
             color: textColor,
             fontWeight: selected ? const FontWeight(650) : FontWeight.w500,
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.spaceMd + 1,
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? 10 : AppTokens.spaceMd + 1,
             vertical: AppTokens.spaceSm,
           ),
         ),
@@ -796,6 +816,156 @@ class AppChoiceChip extends StatelessWidget {
           visualDensity: VisualDensity.compact,
         ),
       ),
+    );
+  }
+}
+
+/// 单选 chip 组（输出格式、比例等）：Wrap 平铺换行，间距统一。
+class AppChipGroup<T> extends StatelessWidget {
+  const AppChipGroup({
+    super.key,
+    required this.values,
+    required this.labelOf,
+    required this.selected,
+    required this.onSelected,
+    this.dense = false,
+  });
+
+  final List<T> values;
+  final String Function(T) labelOf;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  /// 紧凑模式，透传给 AppChoiceChip
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppTokens.spaceSm,
+      runSpacing: AppTokens.spaceSm,
+      children: [
+        for (final value in values)
+          AppChoiceChip(
+            label: labelOf(value),
+            selected: value == selected,
+            onSelected: (_) => onSelected(value),
+            dense: dense,
+          ),
+      ],
+    );
+  }
+}
+
+/// 「标签 + 当前值 + 滑条」参数控件（质量、压缩级别等），全项目统一样式。
+class AppSliderField extends StatelessWidget {
+  const AppSliderField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    this.onChanged,
+    this.onChangeEnd,
+    this.valueText,
+    this.hint,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double>? onChanged;
+
+  /// 拖动结束回调：耗时的联动计算（如体积预估）挂这里，拖动中不触发
+  final ValueChanged<double>? onChangeEnd;
+
+  /// 值显示文本，缺省按整数显示
+  final String? valueText;
+
+  /// 标题后的小字说明
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = valueText ?? '${value.round()}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(label, style: Theme.of(context).textTheme.titleSmall),
+            if (hint != null) ...[
+              const SizedBox(width: 4),
+              Text(
+                hint!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  color: AppTokens.ink3,
+                ),
+              ),
+            ],
+          ],
+        ),
+        // 值贴进度条末端；固定宽度避免位数变化（100↔99）时轨道宽度抖动
+        Row(
+          children: [
+            Expanded(
+              child: SliderTheme(
+                data: Theme.of(
+                  context,
+                ).sliderTheme.copyWith(trackShape: const _FullWidthTrackShape()),
+                child: Slider(
+                  value: value,
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  label: text,
+                  onChanged: onChanged,
+                  onChangeEnd: onChangeEnd,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 32,
+              child: Text(
+                text,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  color: AppTokens.brandPurple,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 轨道全宽形状：去掉 Material 默认轨道的左右内缩，
+/// 使轨道两端与文本边缘对齐（AppSliderField 专用）。
+class _FullWidthTrackShape extends RoundedRectSliderTrackShape {
+  const _FullWidthTrackShape();
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final trackHeight = sliderTheme.trackHeight ?? 4.0;
+    return Rect.fromLTWH(
+      offset.dx,
+      offset.dy + (parentBox.size.height - trackHeight) / 2,
+      parentBox.size.width,
+      trackHeight,
     );
   }
 }

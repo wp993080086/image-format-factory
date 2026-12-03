@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +11,7 @@ import 'package:image_format_factory/core/image/image_format.dart';
 import 'package:image_format_factory/core/image/image_header_probe.dart';
 import 'package:image_format_factory/core/platform/app_platform.dart';
 import 'package:image_format_factory/core/platform/capabilities.dart';
+import 'package:image_format_factory/ui/components.dart';
 import 'package:image_format_factory/services/file/export_service.dart';
 import 'package:image_format_factory/services/file/import_service.dart';
 
@@ -114,14 +115,14 @@ Future<void> _walkAllPages(WidgetTester tester) async {
   await tester.tap(find.text('裁剪'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: '裁剪页溢出');
-  await tester.tap(find.byType(BackButton));
+  await tester.tap(find.byType(AppBackButton));
   await tester.pumpAndSettle();
 
   // 尺寸与比例页（空态）
   await tester.tap(find.text('尺寸与比例'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: '尺寸页溢出');
-  await tester.tap(find.byType(BackButton));
+  await tester.tap(find.byType(AppBackButton));
   await tester.pumpAndSettle();
 
   // 导出面板（空态）

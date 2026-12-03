@@ -44,7 +44,7 @@ class AnnotatePage extends ConsumerWidget {
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: const Text('标注'),
-          leading: BackButton(onPressed: () => context.pop()),
+          leading: AppBackButton(onPressed: context.pop),
           actions: [
             IconButton(
               tooltip: '上一步 (Ctrl+Z)',
@@ -120,13 +120,11 @@ class _EmptyView extends StatelessWidget {
             color: AppTokens.pageBg,
             padding: const EdgeInsets.all(AppTokens.spaceLg),
             alignment: Alignment.center,
-            // 正方形圆角虚线框：无底色，尽可能撑满画布，中央加号 + 引导文案
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: AppPickEmpty(
-                message: '选择一张图片开始标注',
-                onTap: onPick,
-              ),
+            // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
+            // 中央加号 + 引导文案
+            child: AppPickEmpty(
+              message: '选择一张图片开始标注',
+              onTap: onPick,
             ),
           ),
         ),
