@@ -11,7 +11,7 @@ import '../image/watermark.dart';
 /// 批量任务配置：一次配置作用于所有输入图（单图 = N=1 的特例）。
 class BatchConfig {
   const BatchConfig({
-    this.targetFormat = ImageFormat.png,
+    this.targetFormat = ImageFormat.jpeg,
     this.quality = 85,
     this.icoSizes = const [],
     this.jpegChroma = JpegChromaOption.yuv420,

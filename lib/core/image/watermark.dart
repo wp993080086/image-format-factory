@@ -16,7 +16,7 @@ class TextWatermark {
     required this.text,
     this.fontSize = 24,
     this.colorArgb = 0xFFFFFFFF,
-    this.opacity = 100,
+    this.opacity = 30,
     this.rotation = 0,
     this.position = WatermarkPosition.bottomRight,
     this.margin = 16,
@@ -32,7 +32,7 @@ class TextWatermark {
   /// 颜色（ARGB 32 位）。
   final int colorArgb;
 
-  /// 不透明度 0–100。
+  /// 不透明度 0–100，默认 30。
   final int opacity;
 
   /// 旋转角度（度）。
@@ -43,7 +43,7 @@ class TextWatermark {
   /// 距边缘的像素边距。
   final int margin;
 
-  /// 全屏重复（平铺）铺满；开启时忽略 [position]。
+  /// 全屏斜铺（斜向等距重复，业界通用水印样式）；开启时忽略 [position]。
   final bool repeat;
 
   bool get isEmpty => text.trim().isEmpty || opacity <= 0;
@@ -103,18 +103,22 @@ img.Image applyTextWatermark(img.Image source, TextWatermark w) {
   img.drawString(layer, w.text, font: font, x: 2, y: 2, color: color);
 
   img.Image placed = layer;
-  if (w.rotation != 0) {
+  // 全屏斜铺走业界通用样式：默认斜向 30°（逆时针）；
+  // 单枚水印保留用户设置的角度
+  final angle = w.repeat && w.rotation == 0 ? -30 : w.rotation;
+  if (angle != 0) {
     placed = img.copyRotate(
       layer,
-      angle: w.rotation.toDouble(),
+      angle: angle.toDouble(),
       interpolation: img.Interpolation.linear,
     );
   }
 
   if (w.repeat) {
-    // 全屏平铺：网格间距在文字尺寸基础上留白，至少 1px 避免死循环。
-    final gapX = math.max(1, (placed.width * 0.6).round());
-    final gapY = math.max(1, (placed.height * 0.6).round());
+    // 斜向平铺：间距放大到与字块同尺寸（步距 = 字块 2 倍），
+    // 视觉上松散覆盖整图
+    final gapX = math.max(1, placed.width);
+    final gapY = math.max(1, placed.height);
     for (var y = w.margin; y < result.height; y += placed.height + gapY) {
       for (var x = w.margin; x < result.width; x += placed.width + gapX) {
         img.compositeImage(result, placed, dstX: x, dstY: y);

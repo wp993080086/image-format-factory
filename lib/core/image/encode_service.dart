@@ -176,20 +176,21 @@ class EstimateRequest {
 class EncodeService {
   const EncodeService();
 
-  /// 当前可导出的格式。
+  /// 当前可导出的格式。UI 的输出格式顺序以本列表为准（JPEG → PNG → WebP →
+  /// GIF → ICO → BMP → TIFF）。
   ///
   /// WebP 走平台原生编码（Windows FFI / Android 系统编解码器），
   /// `image` 包本身没有编码器（ADR-001）。
   static const exportableFormats = <ImageFormat>[
     ImageFormat.jpeg,
     ImageFormat.png,
-    ImageFormat.bmp,
     ImageFormat.webp,
+    ImageFormat.gif,
     ImageFormat.ico,
-    // v0.5 / M3：TIFF、GIF、AVIF 加入导出。AVIF 依赖原生库，
+    ImageFormat.bmp,
+    // v0.5 / M3：TIFF、AVIF 加入导出。AVIF 依赖原生库，
     // 能力位由 capabilities.dart 控制，未就绪的端不会出现在导出面板。
     ImageFormat.tiff,
-    ImageFormat.gif,
     ImageFormat.avif,
   ];
 

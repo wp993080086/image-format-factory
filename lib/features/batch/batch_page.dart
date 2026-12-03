@@ -16,12 +16,13 @@ const _positionLabels = <WatermarkPosition, String>{
   WatermarkPosition.center: '居中',
 };
 
-const _watermarkColors = <String, int>{
-  '白': 0xFFFFFFFF,
-  '黑': 0xFF000000,
-  '红': 0xFFFF0000,
-  '蓝': 0xFF2196F3,
-};
+/// 水印预设色（色块选择）。
+const _watermarkColors = <int>[
+  0xFFFFFFFF,
+  0xFF000000,
+  0xFFFF0000,
+  0xFF2196F3,
+];
 
 /// 批量任务页（v0.5 / M3）：选多图 → 一次配置 → 批量出图，单图 = N=1。
 class BatchPage extends ConsumerWidget {
@@ -35,6 +36,7 @@ class BatchPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('批量处理'),
+        leading: const AppBackButton(),
         actions: [
           if (state.stage == BatchStage.running)
             IconButton(
@@ -128,7 +130,7 @@ class _PickerCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceSm),
               child: AppPickEmpty(
-                message: '选择多张图片批量处理',
+                message: '选择图片批量处理，长按可选择多张',
                 height: 130,
                 bordered: false,
                 onTap: state.busy ? null : notifier.pickImages,
@@ -180,32 +182,31 @@ class _ConfigCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final exportable = <ImageFormat>[
-      ImageFormat.png,
       ImageFormat.jpeg,
-      ImageFormat.bmp,
+      ImageFormat.png,
       ImageFormat.webp,
-      ImageFormat.tiff,
       ImageFormat.gif,
+      ImageFormat.bmp,
+      ImageFormat.tiff,
     ].where(notifier.canExport).toList();
 
-    return AppCard(
+    // 主配置卡：输出格式 / 动图 / 质量 / 目标体积 / 基础调色
+    final configCard = AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppSelectField<ImageFormat>(
-            label: '目标格式',
-            value: exportable.contains(config.targetFormat)
+          // 输出格式 chips：平铺换行（AppChipGroup 公共组件）；
+          // 紧凑模式让 6 个格式尽量挤在一行
+          const SectionLabel('输出格式'),
+          AppChipGroup<ImageFormat>(
+            values: exportable,
+            labelOf: (f) => f.displayName,
+            dense: true,
+            selected: exportable.contains(config.targetFormat)
                 ? config.targetFormat
                 : exportable.first,
-            items: [
-              for (final f in exportable)
-                DropdownMenuItem(value: f, child: Text(f.displayName)),
-            ],
-            onChanged: (v) {
-              if (v != null) {
-                notifier.updateConfig(config.copyWithTargetFormat(v));
-              }
-            },
+            onSelected: (f) =>
+                notifier.updateConfig(config.copyWithTargetFormat(f)),
           ),
           const SizedBox(height: AppTokens.spaceMd),
           if (config.targetFormat == ImageFormat.gif &&
@@ -219,28 +220,20 @@ class _ConfigCard extends StatelessWidget {
               onChanged: (on) =>
                   notifier.updateConfig(config.copyWith(exportAnimation: on)),
             ),
-          const SizedBox(height: AppTokens.spaceMd),
-          Row(
-            children: [
-              const Text('JPEG/WebP 质量'),
-              const Spacer(),
-              Text(
-                '${config.quality}',
-                style: const TextStyle(
-                  color: AppTokens.brandPurple,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: config.quality.toDouble(),
-            min: 1,
-            max: 100,
-            divisions: 99,
-            onChanged: (v) =>
-                notifier.updateConfig(config.copyWith(quality: v.round())),
-          ),
+          // 质量参数只对 JPEG / WebP 有意义
+          if (config.targetFormat == ImageFormat.jpeg ||
+              config.targetFormat == ImageFormat.webp) ...[
+            const SizedBox(height: AppTokens.spaceMd),
+            AppSliderField(
+              label: '质量',
+              value: config.quality.toDouble(),
+              min: 1,
+              max: 100,
+              divisions: 99,
+              onChanged: (v) =>
+                  notifier.updateConfig(config.copyWith(quality: v.round())),
+            ),
+          ],
           const SizedBox(height: AppTokens.spaceMd),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -272,42 +265,69 @@ class _ConfigCard extends StatelessWidget {
             ),
           const SizedBox(height: AppTokens.spaceMd),
           const SectionLabel('基础调色', bottom: AppTokens.spaceSm),
-          _ColorSlider(
+          // 调色滑条与质量栏同一套样式（AppSliderField）
+          AppSliderField(
             label: '亮度',
-            value: config.colorAdjust.brightness,
+            value: config.colorAdjust.brightness.toDouble(),
+            min: -100,
+            max: 100,
+            divisions: 200,
+            valueText: '${config.colorAdjust.brightness}',
             onChanged: (v) => notifier.updateConfig(
               config.copyWith(
-                colorAdjust: config.colorAdjust.copyWith(brightness: v),
+                colorAdjust: config.colorAdjust.copyWith(brightness: v.round()),
               ),
             ),
           ),
-          _ColorSlider(
+          const SizedBox(height: AppTokens.spaceXs),
+          AppSliderField(
             label: '对比度',
-            value: config.colorAdjust.contrast,
+            value: config.colorAdjust.contrast.toDouble(),
+            min: -100,
+            max: 100,
+            divisions: 200,
+            valueText: '${config.colorAdjust.contrast}',
             onChanged: (v) => notifier.updateConfig(
               config.copyWith(
-                colorAdjust: config.colorAdjust.copyWith(contrast: v),
+                colorAdjust: config.colorAdjust.copyWith(contrast: v.round()),
               ),
             ),
           ),
-          _ColorSlider(
+          const SizedBox(height: AppTokens.spaceXs),
+          AppSliderField(
             label: '饱和度',
-            value: config.colorAdjust.saturation,
+            value: config.colorAdjust.saturation.toDouble(),
+            min: -100,
+            max: 100,
+            divisions: 200,
+            valueText: '${config.colorAdjust.saturation}',
             onChanged: (v) => notifier.updateConfig(
               config.copyWith(
-                colorAdjust: config.colorAdjust.copyWith(saturation: v),
+                colorAdjust: config.colorAdjust.copyWith(saturation: v.round()),
               ),
             ),
           ),
           const SizedBox(height: AppTokens.spaceMd),
+          Text(
+            '调色/水印/标注的核心算法已就绪，批量统一套用。',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+    final watermarkCard = AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('文字水印'),
             value: config.watermark != null,
             onChanged: (on) => notifier.updateConfig(
-              config.copyWith(
-                watermark: on ? const TextWatermark(text: '图片格式工厂') : null,
-              ),
+              // copyWith 的 watermark 传 null 表示「不改」，需显式 clearWatermark 清除
+              on
+                  ? config.copyWith(watermark: const TextWatermark(text: '图片格式工厂'))
+                  : config.copyWith(clearWatermark: true),
             ),
           ),
           if (config.watermark != null) ...[
@@ -319,119 +339,137 @@ class _ConfigCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppTokens.spaceSm),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('全屏重复（平铺）'),
-              subtitle: const Text('开启后忽略下方位置'),
-              value: config.watermark!.repeat,
-              onChanged: (on) => notifier.updateConfig(
-                config.copyWith(
-                  watermark: config.watermark!.copyWith(repeat: on),
-                ),
-              ),
-            ),
-            if (!config.watermark!.repeat)
-              AppSelectField<WatermarkPosition>(
-                label: '位置',
-                value: config.watermark!.position,
-                items: [
-                  for (final p in WatermarkPosition.values)
-                    DropdownMenuItem(
-                      value: p,
-                      child: Text(_positionLabels[p]!),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v != null) {
-                    notifier.updateConfig(
+            // 位置 chips：各方位 + 平铺（替代原「全屏重复」开关，排在最后）
+            const SectionLabel('位置', bottom: AppTokens.spaceSm),
+            Wrap(
+              spacing: AppTokens.spaceSm,
+              runSpacing: AppTokens.spaceSm,
+              children: [
+                for (final entry in _positionLabels.entries)
+                  AppChoiceChip(
+                    label: entry.value,
+                    dense: true,
+                    selected: !config.watermark!.repeat &&
+                        config.watermark!.position == entry.key,
+                    onSelected: (_) => notifier.updateConfig(
                       config.copyWith(
-                        watermark: config.watermark!.copyWith(position: v),
+                        watermark: config.watermark!.copyWith(
+                          repeat: false,
+                          position: entry.key,
+                        ),
                       ),
-                    );
-                  }
-                },
-              ),
-            Text('字号：${config.watermark!.fontSize}'),
-            Slider(
+                    ),
+                  ),
+                AppChoiceChip(
+                  label: '全屏斜铺',
+                  dense: true,
+                  selected: config.watermark!.repeat,
+                  onSelected: (_) => notifier.updateConfig(
+                    config.copyWith(
+                      watermark: config.watermark!.copyWith(repeat: true),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppTokens.spaceSm),
+            AppSliderField(
+              label: '字号',
               value: config.watermark!.fontSize.toDouble(),
               min: 12,
               max: 96,
               divisions: 84,
+              valueText: '${config.watermark!.fontSize}',
               onChanged: (v) => notifier.updateConfig(
                 config.copyWith(
                   watermark: config.watermark!.copyWith(fontSize: v.round()),
                 ),
               ),
             ),
-            Text('透明度：${config.watermark!.opacity}%'),
-            Slider(
+            const SizedBox(height: AppTokens.spaceXs),
+            AppSliderField(
+              label: '透明度',
+              hint: '（值越小越透明）',
               value: config.watermark!.opacity.toDouble(),
               min: 10,
               max: 100,
               divisions: 90,
+              valueText: '${config.watermark!.opacity}',
               onChanged: (v) => notifier.updateConfig(
                 config.copyWith(
                   watermark: config.watermark!.copyWith(opacity: v.round()),
                 ),
               ),
             ),
-            Text('颜色', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: AppTokens.spaceSm),
+            const SectionLabel('颜色', bottom: AppTokens.spaceSm),
             Wrap(
               spacing: AppTokens.spaceSm,
               children: [
-                for (final entry in _watermarkColors.entries)
-                  AppChoiceChip(
-                    label: entry.key,
-                    selected: config.watermark!.colorArgb == entry.value,
-                    onSelected: (_) => notifier.updateConfig(
+                for (final color in _watermarkColors)
+                  _ColorSwatch(
+                    color: Color(color),
+                    selected: config.watermark!.colorArgb == color,
+                    onTap: () => notifier.updateConfig(
                       config.copyWith(
-                        watermark: config.watermark!.copyWith(
-                          colorArgb: entry.value,
-                        ),
+                        watermark: config.watermark!.copyWith(colorArgb: color),
                       ),
                     ),
                   ),
               ],
             ),
           ],
-          const SizedBox(height: AppTokens.spaceSm),
-          Text(
-            '调色/水印/标注的核心算法已就绪，批量统一套用。',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
         ],
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        configCard,
+        const SizedBox(height: AppTokens.spaceLg),
+        watermarkCard,
+      ],
     );
   }
 }
 
-class _ColorSlider extends StatelessWidget {
-  const _ColorSlider({
-    required this.label,
-    required this.value,
-    required this.onChanged,
+/// 水印颜色色块：圆形色点，选中时外加品牌紫描边。
+class _ColorSwatch extends StatelessWidget {
+  const _ColorSwatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
   });
 
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(width: 64, child: Text(label)),
-        Expanded(
-          child: Slider(
-            value: value.toDouble(),
-            min: -100,
-            max: 100,
-            divisions: 200,
-            onChanged: (v) => onChanged(v.round()),
+    // 固定 32×32 外框：选中描边画在外框上，选中/未选中占位一致，垂直对齐
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32,
+        height: 32,
+        padding: const EdgeInsets.all(3),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? AppTokens.brandPurple : Colors.transparent,
+            width: 1.5,
           ),
         ),
-        SizedBox(width: 40, child: Text('$value', textAlign: TextAlign.end)),
-      ],
+        child: Container(
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTokens.line),
+          ),
+        ),
+      ),
     );
   }
 }
