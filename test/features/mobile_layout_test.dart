@@ -147,7 +147,9 @@ void main() {
     await tester.tap(find.text('格式转换'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('选择一张图片转换格式'));
-    await tester.pumpAndSettle();
+    // 估算中的流光是循环动画，pumpAndSettle 永不收敛，改为定时推进时钟
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('输出格式'), findsOneWidget);
     // 手机上也不能把格式选项挤掉

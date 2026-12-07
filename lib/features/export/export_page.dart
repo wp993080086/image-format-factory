@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 
@@ -115,6 +116,8 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           AppCard(
             child: AppImageTile(
               previewPng: _editedThumb ?? state.decoded!.previewPng,
+              // contain 显示编辑痕迹（如留白填充的透明边）；cover 会裁掉留白
+              fit: BoxFit.contain,
               title: imported.fileName,
               subtitle:
                   '${output.width} × ${output.height} · '
@@ -572,7 +575,8 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
 }
 
 /// 体积预估条（PRD 四.7）：按 512px 采样外推，小体积时误差偏大，需标注。
-class EstimateBar extends StatelessWidget {
+/// 数值变化做滚动动画、估算中做流光效果——动画范围仅限本块内部。
+class EstimateBar extends StatefulWidget {
   const EstimateBar({
     super.key,
     required this.estimate,
@@ -585,31 +589,118 @@ class EstimateBar extends StatelessWidget {
   final int sourceBytes;
 
   @override
+  State<EstimateBar> createState() => _EstimateBarState();
+}
+
+class _EstimateBarState extends State<EstimateBar> {
+  /// 上一次已显示的预估值：数值滚动动画的起点（估算结束后从旧值滚到新值）
+  int? _prev;
+
+  /// 骨架光带最短显示时长：估算很快完成时也至少展示这么久，避免一闪而过
+  static const _minSkeletonDuration = Duration(milliseconds: 800);
+
+  DateTime? _skeletonSince;
+  Timer? _skeletonTimer;
+
+  bool get _skeletonActive {
+    if (widget.estimating) return true;
+    final since = _skeletonSince;
+    if (since == null) return false;
+    return DateTime.now().difference(since) < _minSkeletonDuration;
+  }
+
+  @override
+  void didUpdateWidget(EstimateBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.estimating) {
+      // 光带开始展示：记录起点（已在展示中则保持原起点）
+      _skeletonSince ??= DateTime.now();
+      _skeletonTimer?.cancel();
+      _skeletonTimer = null;
+      return;
+    }
+    if (_skeletonSince == null) return;
+    // 估算结束：不足最短时长则补足，到点后收回光带
+    final remain =
+        _minSkeletonDuration - DateTime.now().difference(_skeletonSince!);
+    if (remain <= Duration.zero) {
+      _skeletonSince = null;
+    } else {
+      _skeletonTimer?.cancel();
+      _skeletonTimer = Timer(remain, () {
+        if (mounted) setState(() => _skeletonSince = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _skeletonTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final estimating = widget.estimating;
+    final estimate = widget.estimate;
+    // 展示层的「估算中」：含最短时长补足期
+    final skeleton = _skeletonActive;
+
     // 始终渲染固定两行：估算中 / 未算出（ICO、估算失败）/ 已算出三种状态
     // 高度一致，避免预估条在出现与消失之间反复跳动
     final String detail;
-    if (estimating) {
-      detail = '计算中…';
-    } else if (estimate == null) {
+    if (estimate == null) {
       detail = '暂无预估结果';
     } else {
-      final value = estimate!;
+      final value = estimate;
       final String ratio;
-      if (sourceBytes > 0) {
-        final delta = (value - sourceBytes) / sourceBytes;
+      if (widget.sourceBytes > 0) {
+        final delta = (value - widget.sourceBytes) / widget.sourceBytes;
         final percent = (delta.abs() * 100).round();
         ratio = delta <= 0 ? '压缩 $percent%' : '增大 $percent%';
       } else {
         ratio = '';
       }
       detail = [
-        '源文件 ${formatBytes(sourceBytes)}',
+        '源文件 ${formatBytes(widget.sourceBytes)}',
         if (ratio.isNotEmpty) ratio,
         // 采样外推在高压缩比的小图上误差最大，按 PRD 四.7 加注
         if (value < 50 * 1024) '小体积误差较大',
       ].join(' · ');
+    }
+
+    Widget valueText;
+    if (skeleton || estimate == null) {
+      // 估算中（含最短时长补足期）用骨架光带占位，避免闪烁
+      valueText = skeleton
+          ? const _EstimateSkeleton(width: 72, height: 16)
+          : const Text(
+              '—',
+              style: TextStyle(
+                color: AppTokens.ink3,
+                fontWeight: FontWeight.w700,
+              ),
+            );
+    } else {
+      final to = estimate.toDouble();
+      // TweenAnimationBuilder 在 end 变化时会从当前值续滚到新值；
+      // begin 只在首次出现时生效（无旧值则不滚，直接落定）
+      valueText = TweenAnimationBuilder<double>(
+        tween: Tween(begin: (_prev ?? estimate).toDouble(), end: to),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => Text(
+          '约 ${formatBytes(v.round())}',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: AppTokens.brandDeep,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    if (!estimating && estimate != null) {
+      _prev = estimate;
     }
 
     return DecoratedBox(
@@ -624,18 +715,118 @@ class EstimateBar extends StatelessWidget {
               children: [
                 Text('预估体积', style: theme.textTheme.titleSmall),
                 const Spacer(),
-                Text(
-                  estimate == null || estimating ? '—' : '约 ${formatBytes(estimate!)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppTokens.brandDeep,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                // 固定高度：光带与文字行高不一致时避免切换期高度跳动
+                SizedBox(height: 22, child: Center(child: valueText)),
               ],
             ),
             const SizedBox(height: AppTokens.spaceXs),
-            Text(detail, style: theme.textTheme.bodySmall),
+            // 详情行：光带直接盖在原位置上（纯淡入淡出，不做位移），
+            // 离开时逐渐透明消失，避免上下滚动的观感
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: skeleton
+                  ? const SizedBox(
+                      height: 20,
+                      width: double.infinity,
+                      child: Center(
+                        child: _EstimateSkeleton(
+                          key: ValueKey('skeleton'),
+                          width: double.infinity,
+                          height: 14,
+                        ),
+                      ),
+                    )
+                  : SizedBox(
+                      height: 20,
+                      child: Center(
+                        child: Text(
+                          detail,
+                          key: ValueKey(detail),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 文字流光扫过效果：高亮渐变横向循环滑动（骨架光带的实现基础）。
+class _EstimateShimmer extends StatefulWidget {
+  const _EstimateShimmer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_EstimateShimmer> createState() => _EstimateShimmerState();
+}
+
+class _EstimateShimmerState extends State<_EstimateShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) {
+            final dx = bounds.width * (_controller.value * 2 - 1);
+            return const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Colors.transparent,
+                Colors.white,
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.5, 1.0],
+            ).createShader(bounds.shift(Offset(dx, 0)));
+          },
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// 骨架光带：估算中的占位条（浅色圆角条 + 流光扫过）。
+class _EstimateSkeleton extends StatelessWidget {
+  const _EstimateSkeleton({
+    super.key,
+    required this.width,
+    required this.height,
+  });
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return _EstimateShimmer(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: AppTokens.ink3.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(height / 2),
         ),
       ),
     );

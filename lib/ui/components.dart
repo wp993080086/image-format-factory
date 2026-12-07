@@ -431,6 +431,7 @@ class AppImageTile extends StatelessWidget {
     this.trailing,
     this.removeTooltip = '移除图片',
     this.divider = false,
+    this.fit = BoxFit.cover,
   });
 
   final Uint8List? previewPng;
@@ -440,6 +441,10 @@ class AppImageTile extends StatelessWidget {
   final Widget? trailing;
   final String removeTooltip;
   final bool divider;
+
+  /// 缩略图适配方式：cover 铺满裁边（列表缩略图默认）；
+  /// 编辑后的输出图用 contain，保留透明留白等编辑痕迹
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -458,11 +463,15 @@ class AppImageTile extends StatelessWidget {
                   color: AppTokens.ink4,
                 ),
               )
-            : Image.memory(
-                previewPng!,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.medium,
-                gaplessPlayback: true,
+            : Container(
+                color: AppTokens.surface2,
+                alignment: Alignment.center,
+                child: Image.memory(
+                  previewPng!,
+                  fit: fit,
+                  filterQuality: FilterQuality.medium,
+                  gaplessPlayback: true,
+                ),
               ),
       ),
     );
