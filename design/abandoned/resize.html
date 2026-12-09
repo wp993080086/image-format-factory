@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>尺寸与比例 · 图片格式工厂移动端设计稿</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body class="detail">
+<div class="page-top">
+  <a class="page-back" href="index.html"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <h1>尺寸与比例</h1>
+</div>
+<div class="detail-stage">
+  <div class="state-pair">
+    <div class="state-unit">
+      <div class="cap"><em>A</em> 进入即选图 · 空态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>尺寸与比例</h2></div>
+        <div class="screen flush">
+          <div class="shot-canvas center-photo">
+            <div class="shot-photo pick">
+              <div class="pick-empty">
+                <div class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg></div>
+                <b>选择一张图片调整尺寸</b>
+              </div>
+            </div>
+          </div>
+          <div class="shot-panel">
+            <div class="seg"><button class="active">拉伸填充</button><button>裁剪填充</button><button>留白填充</button></div>
+            <p class="shot-note" style="margin:0 0 11px">不保持比例，强制拉伸填满目标尺寸</p>
+            <div class="input-row">
+              <div class="field"><label>宽（px）</label><input class="input" value="0" disabled></div>
+              <span class="x">×</span>
+              <div class="field"><label>高（px）</label><input class="input" value="0" disabled></div>
+              <button class="icon-btn" disabled><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg></button>
+              <button class="icon-btn" disabled><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+            </div>
+          </div>
+          <div class="shot-footer"><button class="btn btn-primary" disabled>导出</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="state-unit">
+      <div class="cap"><em>B</em> 选图后 · 编辑态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>尺寸与比例</h2></div>
+        <div class="screen flush">
+          <div class="shot-canvas center-photo">
+            <div class="shot-photo"><img src="assets/portrait.jpg" alt="示例图片"></div>
+          </div>
+          <div class="shot-panel">
+            <div class="seg"><button class="active">拉伸填充</button><button>裁剪填充</button><button>留白填充</button></div>
+            <p class="shot-note" style="margin:0 0 11px">不保持比例，强制拉伸填满目标尺寸</p>
+            <div class="input-row">
+              <div class="field"><label>宽（px）</label><input class="input" value="696"></div>
+              <span class="x">×</span>
+              <div class="field"><label>高（px）</label><input class="input" value="1253"></div>
+              <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg></button>
+              <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+            </div>
+            <p class="shot-note">裁剪后 696 × 1253 → 目标 696 × 1253 · 100%</p>
+          </div>
+          <div class="shot-footer"><div class="btn-row"><button class="btn btn-outline btn-reselect">重选</button><button class="btn btn-primary btn-export">导出</button></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="state-unit">
+      <div class="cap"><em>C</em> 点「重选」 · 二次确认</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>尺寸与比例</h2></div>
+        <div class="screen flush" style="position:relative">
+          <div class="shot-canvas">
+            <div class="shot-photo"><img src="assets/portrait.jpg" alt="示例图片"></div>
+          </div>
+          <div class="shot-footer"><div class="btn-row"><button class="btn btn-outline btn-reselect">重选</button><button class="btn btn-primary btn-export">导出</button></div></div>
+          <div class="confirm-overlay">
+            <div class="confirm-dialog">
+              <div class="cd-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="14" height="14" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="M3 14l4-4 4 4"/><path d="M18 13a6 6 0 1 1-2-4.5"/><path d="M16 6h3v3"/></svg></div>
+              <h4>重新选择图片？</h4>
+              <p>当前已选图片与编辑内容将被清除</p>
+              <div class="btn-row"><button class="btn btn-outline">取消</button><button class="btn btn-primary">确定重选</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

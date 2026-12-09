@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标注 · 图片格式工厂移动端设计稿</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body class="detail">
+<div class="page-top">
+  <a class="page-back" href="index.html"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <h1>标注</h1>
+</div>
+<div class="detail-stage">
+  <div class="state-pair">
+    <div class="state-unit">
+      <div class="cap"><em>A</em> 进入即选图 · 空态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>标注</h2><div class="act"><button class="icon-btn" disabled style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="icon-btn" disabled style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><button class="icon-btn" disabled style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 4h4"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button><button class="icon-btn" disabled style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M3 6h12"/><path d="M3 11h9"/><path d="M3 16h9"/><path d="M16 10l5 5"/><path d="M21 10l-5 5"/></svg></button></div></div>
+        <div class="screen flush">
+          <div class="shot-canvas">
+            <div class="shot-photo pick">
+              <div class="pick-empty">
+                <div class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg></div>
+                <b>选择一张图片开始标注</b>
+              </div>
+            </div>
+          </div>
+          <div class="shot-panel">
+            <div class="chips-scroll">
+              <span class="chip disabled"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8 20h8"/></svg>文字</span><span class="chip disabled"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg>直线</span><span class="chip disabled"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><path d="M14 4h6v6"/></svg>箭头</span><span class="chip disabled"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>矩形</span><span class="chip disabled"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>圆形</span><span class="chip disabled"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6"/></svg>椭圆</span><span class="chip disabled"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg>涂抹打码</span><span class="chip disabled"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3"/><path d="M6 20a6 6 0 0 1 12 0"/></svg>头像块</span><span class="chip disabled"><svg viewBox="0 0 24 24"><path d="M4 8h16"/><path d="M4 12h12"/><path d="M4 16h16"/></svg>昵称条</span>
+            </div>
+            <div class="annotate-tools">
+              <span class="view-label">视图</span>
+              <div class="seg"><button class="active">适应</button><button>宽</button></div>
+              <span class="hint">双指/滚轮缩放</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin:12px 0">
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg>
+              <span style="font-size:12.5px;color:var(--ink-2);font-weight:580">整图模糊</span>
+              <div class="slider plain" style="flex:1;margin:0"></div>
+              <span style="font-size:12px;color:var(--brand-purple);font-weight:600">关</span>
+            </div>
+            <div class="center-note">选中标注后可调整样式</div>
+          </div>
+          <div class="shot-footer"><button class="btn btn-primary" disabled>导出</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="state-unit">
+      <div class="cap"><em>B</em> 选图后 · 编辑态</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>标注</h2><div class="act"><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 4h4"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button><button class="icon-btn" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><path d="M3 6h12"/><path d="M3 11h9"/><path d="M3 16h9"/><path d="M16 10l5 5"/><path d="M21 10l-5 5"/></svg></button></div></div>
+        <div class="screen flush">
+          <div class="shot-canvas">
+            <div class="shot-photo">
+              <img src="assets/portrait.jpg" alt="示例图片">
+              <span class="mark-text">文字标注</span>
+              <span class="mark-rect"></span>
+              <span class="mark-arrow"></span>
+            </div>
+          </div>
+          <div class="shot-panel">
+            <div class="chips-scroll">
+              <span class="chip"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8 20h8"/></svg>文字</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg>直线</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><path d="M14 4h6v6"/></svg>箭头</span><span class="chip active"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>矩形</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>圆形</span><span class="chip"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6"/></svg>椭圆</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg>涂抹打码</span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3"/><path d="M6 20a6 6 0 0 1 12 0"/></svg>头像块</span><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 8h16"/><path d="M4 12h12"/><path d="M4 16h16"/></svg>昵称条</span>
+            </div>
+            <div class="annotate-tools">
+              <span class="view-label">视图</span>
+              <div class="seg"><button class="active">适应</button><button>宽</button></div>
+              <span class="hint">双指/滚轮缩放</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin:12px 0">
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="9" r="1.5"/><circle cx="8" cy="15" r="1.5"/><circle cx="16" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/></svg>
+              <span style="font-size:12.5px;color:var(--ink-2);font-weight:580">整图模糊</span>
+              <div class="slider plain" style="flex:1;margin:0"></div>
+              <span style="font-size:12px;color:var(--brand-purple);font-weight:600">关</span>
+            </div>
+            <div class="center-note">选中标注后可调整样式</div>
+          </div>
+          <div class="shot-footer"><div class="btn-row"><button class="btn btn-outline btn-reselect">重选</button><button class="btn btn-primary btn-export">导出</button></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="state-unit">
+      <div class="cap"><em>C</em> 点「重选」 · 二次确认</div>
+      <div class="phone">
+        <div class="statusbar"><span class="sb-time">18:08</span><span class="sb-right"><svg viewBox="0 0 24 24" class="ic-mute"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M17 9l4 6"/><path d="M21 9l-4 6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><span class="battery">100<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg></span></span></div>
+        <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>标注</h2></div>
+        <div class="screen flush" style="position:relative">
+          <div class="shot-canvas">
+            <div class="shot-photo"><img src="assets/portrait.jpg" alt="示例图片"></div>
+          </div>
+          <div class="shot-footer"><div class="btn-row"><button class="btn btn-outline btn-reselect">重选</button><button class="btn btn-primary btn-export">导出</button></div></div>
+          <div class="confirm-overlay">
+            <div class="confirm-dialog">
+              <div class="cd-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="14" height="14" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="M3 14l4-4 4 4"/><path d="M18 13a6 6 0 1 1-2-4.5"/><path d="M16 6h3v3"/></svg></div>
+              <h4>重新选择图片？</h4>
+              <p>当前已选图片与编辑内容将被清除</p>
+              <div class="btn-row"><button class="btn btn-outline">取消</button><button class="btn btn-primary">确定重选</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

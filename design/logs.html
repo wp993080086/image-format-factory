@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>诊断日志 · 图片格式工厂设计稿</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body class="detail">
+<div class="page-top">
+  <a class="page-back" href="about.html"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <h1>诊断日志</h1>
+</div>
+<div class="detail-stage">
+  <div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar"><span class="sb-time">9:41</span><span class="sb-right"><svg viewBox="0 0 24 24"><path d="M4 18v-3"/><path d="M9 18v-6"/><path d="M14 18v-9"/><path d="M19 18V6"/></svg><svg viewBox="0 0 24 24"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16a5 5 0 0 1 4 0"/><path d="M12 19.5h.01"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10v4"/></svg></span></div>
+  <div class="appbar"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span><h2>诊断日志</h2><div class="act"><button class="icon-btn" title="导出日志"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></button></div></div>
+  <div class="screen log-screen">
+    <div class="log-meta">
+      <div class="m"><b>03</b><small>会话</small></div>
+      <div class="m"><b>20</b><small>条记录</small></div>
+      <div class="m"><b class="live"><span class="status-dot"></span>记录中</b><small>本次进程</small></div>
+    </div>
+    <p class="note log-tip">记录本次启动后的全部操作，按时间倒序排列。最多保留最近 3 次会话，应用进程结束后自动清空。导出前请确认内容不含敏感路径。</p>
+
+    <div class="log-session">
+      <div class="log-session-head"><span class="ls-bar"></span><b>会话 3 · 今天</b><span class="ls-now">当前</span><small>09:41 启动 · 11 条</small></div>
+      <div class="log-list">
+        <div class="log-item"><time class="log-time">09:45:36</time><span class="log-dot type-action"></span><div class="log-body"><div class="log-line"><span class="log-kind k-action">操作</span><b class="log-title">导出图片完成</b></div><small class="log-detail">D:\Pictures\out_003.png · 2.4 MB</small></div></div>
+        <div class="log-item"><time class="log-time">09:45:20</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击「开始导出」按钮</b></div><small class="log-detail">格式转换 · 质量 85%</small></div></div>
+        <div class="log-item"><time class="log-time">09:44:58</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">选择输出格式 JPG</b></div><small class="log-detail">质量 85% · 保留元数据</small></div></div>
+        <div class="log-item"><time class="log-time">09:44:41</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「格式转换」页</b></div><small class="log-detail">携带 1 张已选图片</small></div></div>
+        <div class="log-item"><time class="log-time">09:44:12</time><span class="log-dot type-action"></span><div class="log-body"><div class="log-line"><span class="log-kind k-action">操作</span><b class="log-title">保存裁剪结果</b></div><small class="log-detail">1200×800 · 比例 3:2</small></div></div>
+        <div class="log-item"><time class="log-time">09:43:47</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击「确认裁剪」按钮</b></div><small class="log-detail">裁剪框 (36,44) → (354,228)</small></div></div>
+        <div class="log-item"><time class="log-time">09:43:22</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击「选图」按钮</b></div><small class="log-detail">DCIM/Camera_XHS_1782.jpg</small></div></div>
+        <div class="log-item"><time class="log-time">09:43:05</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「裁剪」页</b></div><small class="log-detail">空态 A · 尚未选图</small></div></div>
+        <div class="log-item"><time class="log-time">09:42:51</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击首页「裁剪」入口</b></div><small class="log-detail">MOD·02 · 功能卡</small></div></div>
+        <div class="log-item"><time class="log-time">09:41:47</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「首页」</b></div><small class="log-detail">冷启动 · 加载功能卡</small></div></div>
+        <div class="log-item"><time class="log-time">09:41:03</time><span class="log-dot type-system"></span><div class="log-body"><div class="log-line"><span class="log-kind k-system">系统</span><b class="log-title">应用启动</b></div><small class="log-detail">v0.1.0+1 · Android 14</small></div></div>
+      </div>
+    </div>
+
+    <div class="log-session">
+      <div class="log-session-head"><span class="ls-bar"></span><b>会话 2 · 昨天</b><small>20:14 启动 · 5 条</small></div>
+      <div class="log-list">
+        <div class="log-item"><time class="log-time">20:18:22</time><span class="log-dot type-action"></span><div class="log-body"><div class="log-line"><span class="log-kind k-action">操作</span><b class="log-title">批量导出完成</b></div><small class="log-detail">12 张 · 26.8 MB · 全部成功</small></div></div>
+        <div class="log-item"><time class="log-time">20:16:05</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击「开始批量处理」</b></div><small class="log-detail">12 张待处理 · JPG 80%</small></div></div>
+        <div class="log-item"><time class="log-time">20:15:40</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「批量处理」页</b></div><small class="log-detail">配置态 B</small></div></div>
+        <div class="log-item"><time class="log-time">20:15:12</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「首页」</b></div><small class="log-detail">冷启动</small></div></div>
+        <div class="log-item"><time class="log-time">20:14:58</time><span class="log-dot type-system"></span><div class="log-body"><div class="log-line"><span class="log-kind k-system">系统</span><b class="log-title">应用启动</b></div><small class="log-detail">v0.1.0+1 · Android 14</small></div></div>
+      </div>
+    </div>
+
+    <div class="log-session">
+      <div class="log-session-head"><span class="ls-bar"></span><b>会话 1 · 昨天</b><small>14:02 启动 · 4 条</small></div>
+      <div class="log-list">
+        <div class="log-item"><time class="log-time">14:05:11</time><span class="log-dot type-action"></span><div class="log-body"><div class="log-line"><span class="log-kind k-action">操作</span><b class="log-title">标注保存完成</b></div><small class="log-detail">1 张 · PNG · 含矩形与箭头标注</small></div></div>
+        <div class="log-item"><time class="log-time">14:04:36</time><span class="log-dot type-tap"></span><div class="log-body"><div class="log-line"><span class="log-kind k-tap">点击</span><b class="log-title">点击「保存」按钮</b></div><small class="log-detail">标注页 · 编辑态 B</small></div></div>
+        <div class="log-item"><time class="log-time">14:03:26</time><span class="log-dot type-page"></span><div class="log-body"><div class="log-line"><span class="log-kind k-page">页面</span><b class="log-title">进入「标注」页</b></div><small class="log-detail">携带 1 张已选图片</small></div></div>
+        <div class="log-item"><time class="log-time">14:02:09</time><span class="log-dot type-system"></span><div class="log-body"><div class="log-line"><span class="log-kind k-system">系统</span><b class="log-title">应用启动</b></div><small class="log-detail">v0.1.0+1 · Android 14</small></div></div>
+      </div>
+    </div>
+    <div class="log-end">— 仅保留最近 3 次会话 —</div>
+  </div>
+  </div>
+</div>
+</body>
+</html>

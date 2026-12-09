@@ -5,135 +5,135 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>图片格式工厂 · 设计稿导航</title>
 <style>
-:root {
-  --gradient-brand: linear-gradient(to top, #30cfd0 0%, #330867 100%);
-  --brand-1:#e6faf9; --brand-6:#330867;
-  --text-1:#1a1c2e; --text-2:rgba(26,28,46,.62); --text-3:rgba(26,28,46,.40); --text-4:rgba(255,255,255,.96);
-  --border:#e7e9f2; --fill-1:#f2f4f9;
-  --font-family:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
-  --radius-lg:16px; --radius-xl:20px; --radius-md:12px; --radius-full:999px;
-  --shadow-1:0 1px 4px rgba(31,35,58,.06);
-  --shadow-2:0 4px 14px rgba(31,35,58,.10);
-  --shadow-brand:0 6px 18px rgba(51,8,103,.28);
-  --shadow-inset:inset 0 1px 0 rgba(255,255,255,.25);
-  --dur-fast:150ms;
-  --ease:cubic-bezier(.33,0,.2,1);
+:root{
+  --brand-gradient:linear-gradient(135deg,#1b5e6b 0%,#308f9b 48%,#6bb1b3 100%);
+  --cyan:#2b8794;--deep:#164a56;--amber:#d3902f;
+  --ink-1:#193039;--ink-2:#3d5863;--ink-3:#6c8792;--ink-4:#9db0b8;
+  --line:rgba(43,100,116,.17);--line-strong:rgba(43,100,116,.3);
+  --panel:linear-gradient(158deg,#fdfefe,#f2f6f8);
+  --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono","SF Mono",Consolas,monospace;
+  --ease:cubic-bezier(.22,.8,.24,1);
 }
-* { margin:0; padding:0; box-sizing:border-box; }
-body {
-  font-family:var(--font-family); background:var(--fill-1); color:var(--text-1);
-  min-height:100vh; display:flex; align-items:flex-start; justify-content:center; padding:48px 20px;
-}
-.wrap { max-width:820px; width:100%; }
-.hero {
-  background:var(--gradient-brand); border-radius:var(--radius-xl); padding:36px;
-  color:var(--text-4); box-shadow:var(--shadow-brand), var(--shadow-inset); position:relative; overflow:hidden;
-}
-.hero::after {
-  content:""; position:absolute; right:-60px; top:-80px; width:240px; height:240px; border-radius:50%;
-  background:radial-gradient(circle, rgba(255,255,255,.22), transparent 68%);
-}
-.hero h1 { font-size:24px; font-weight:600; letter-spacing:.5px; }
-.hero p { margin-top:8px; font-size:13px; opacity:.92; line-height:1.6; }
-.hero .code {
-  display:inline-block; margin-top:14px; font-family:Consolas, monospace; font-size:11px;
-  background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28);
-  padding:6px 12px; border-radius:var(--radius-md);
-}
-.sec-label {
-  margin:30px 0 12px; font-size:12px; font-weight:600; letter-spacing:1px; color:var(--text-3);
-  display:flex; align-items:center; gap:10px;
-}
-.sec-label::after { content:""; flex:1; height:1px; background:var(--border); }
-.grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; }
-a.tile {
-  display:block; text-decoration:none; background:#fff; border:1px solid var(--border);
-  border-radius:var(--radius-lg); padding:20px; box-shadow:var(--shadow-1); color:var(--text-1);
-  transition:transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-a.tile:hover { transform:translateY(-3px); box-shadow:var(--shadow-2); }
-a.tile:active { transform:scale(.97); }
-.tile .ico {
-  width:42px; height:42px; border-radius:var(--radius-md); background:var(--brand-1);
-  display:flex; align-items:center; justify-content:center; margin-bottom:12px;
-}
-.tile .ico svg { width:21px; height:21px; color:var(--brand-6); }
-.tile b { font-size:15px; font-weight:600; display:block; }
-.tile span { font-size:12px; color:var(--text-2); display:block; margin-top:3px; line-height:1.5; }
-.footer { margin-top:30px; text-align:center; font-size:11px; color:var(--text-3); line-height:1.8; }
-@media(max-width:640px){ .grid{grid-template-columns:1fr} body{padding:28px 16px} .hero{padding:28px} }
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font);color:var(--ink-1);min-height:100vh;padding:44px 20px;position:relative;overflow-x:hidden;
+  background:radial-gradient(900px 520px at 20% -5%,rgba(43,135,148,.12),transparent 60%),
+    radial-gradient(760px 460px at 90% 6%,rgba(211,144,47,.06),transparent 58%),
+    linear-gradient(180deg,#eaf0f4,#dfe7ec)}
+/* 网格底纹 + 顶部刻度带 */
+body::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(43,95,110,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(43,95,110,.05) 1px,transparent 1px);
+  background-size:24px 24px}
+.wrap{max-width:880px;width:100%;margin:0 auto;position:relative;z-index:1}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:var(--r,16px);padding:36px;position:relative;overflow:hidden;
+  box-shadow:0 18px 44px rgba(34,62,74,.16),inset 0 1px 0 #fff}
+.hero .bar{position:absolute;top:0;left:0;right:0;height:3px;background:var(--brand-gradient)}
+.hero .sweep{position:absolute;top:0;bottom:0;width:40%;left:-45%;background:linear-gradient(100deg,transparent,rgba(43,135,148,.1),transparent);animation:sweep 7s ease-in-out infinite}
+@keyframes sweep{0%,60%{left:-45%}100%{left:120%}}
+.hero-head{display:flex;align-items:center;gap:14px}
+.gear{color:var(--cyan);opacity:.8;animation:spin 20s linear infinite;flex:0 0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero h1{font-size:23px;font-weight:700;letter-spacing:1px;display:flex;align-items:center;gap:10px;color:var(--ink-1)}
+.hero h1 .tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:1.4px;color:#fff;background:var(--brand-gradient);padding:4px 9px;border-radius:var(--r-xs,4px);box-shadow:0 4px 12px rgba(43,135,148,.3)}
+.hero .sys{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--cyan);margin-top:14px;display:flex;align-items:center;gap:8px}
+.hero p{margin-top:10px;font-size:13px;color:var(--ink-3);line-height:1.7}
+.hero .code{display:inline-block;margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--deep);
+  background:var(--tint,rgba(43,135,148,.07));border:1px solid rgba(43,135,148,.22);padding:7px 12px;border-radius:var(--r-xs,4px)}
+.sec-label{margin:32px 0 14px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:2px;color:var(--ink-3);
+  display:flex;align-items:center;gap:12px;text-transform:uppercase}
+.sec-label::before{content:"";width:7px;height:7px;background:var(--cyan);transform:rotate(45deg)}
+.sec-label::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+a.tile{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;
+  box-shadow:0 5px 16px rgba(34,62,74,.1),inset 0 1px 0 #fff;color:var(--ink-1);position:relative;overflow:hidden;
+  transition:transform 240ms var(--ease),box-shadow 240ms var(--ease),border-color 240ms var(--ease)}
+a.tile::before{content:"";position:absolute;top:0;left:0;width:100%;height:2px;background:var(--brand-gradient);transform:scaleX(0);transform-origin:left;transition:transform 240ms var(--ease)}
+a.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,rgba(43,135,148,.08),transparent 58%);transform:translateX(-100%);transition:transform 420ms var(--ease)}
+a.tile:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(34,62,74,.18),0 0 0 1px rgba(43,135,148,.35);border-color:rgba(43,135,148,.4)}
+a.tile:hover::before{transform:scaleX(1)}
+a.tile:hover::after{transform:translateX(100%)}
+a.tile:active{transform:scale(.97)}
+.tile-top{display:flex;align-items:flex-start;justify-content:space-between}
+.tile .ico{width:44px;height:44px;border-radius:10px;background:linear-gradient(140deg,#f4f8f9,#e5eef0);
+  border:1px solid rgba(43,135,148,.28);display:flex;align-items:center;justify-content:center;color:var(--cyan);box-shadow:inset 0 1px 0 #fff}
+.tile .ico svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tile .idx{font-family:var(--mono);font-size:10px;letter-spacing:1.4px;color:var(--amber);font-weight:700}
+.tile b{font-size:15px;font-weight:650;display:block;margin-top:14px;color:var(--ink-1)}
+.tile span{font-size:12px;color:var(--ink-3);display:block;margin-top:5px;line-height:1.55}
+.footer{margin-top:32px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--ink-4);line-height:1.9}
+.footer .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--amber);margin:0 6px;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+@media(max-width:640px){.grid{grid-template-columns:1fr}body{padding:24px 14px}.hero{padding:26px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
 </head>
 <body>
-<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <symbol id="i-standard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
-    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></symbol>
-    <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></symbol>
-    <symbol id="i-resize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></symbol>
-    <symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></symbol>
-    <symbol id="i-annotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
-    <symbol id="i-batch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
-    <symbol id="i-about" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></symbol>
-  </defs>
-</svg>
-
 <div class="wrap">
   <div class="hero">
-    <h1>图片格式工厂 · 设计稿</h1>
-    <p>设计标准与各界面设计稿导航。移动端按 design/screenshot/ 真机截图 1:1 还原，视觉遵循设计标准。</p>
-    <span class="code">主题渐变：linear-gradient(to top, #30cfd0 0%, #330867 100%)</span>
+    <div class="bar"></div><div class="sweep"></div>
+    <div class="hero-head">
+      <svg class="gear" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9L5.3 5.3"/></svg>
+      <h1>图片格式工厂 <span class="tag">DESIGN SYSTEM</span></h1>
+    </div>
+    <div class="sys"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(211,144,47,.16)"></span>SYSTEM ONLINE · 未来 / 机械 / 工厂 / 精密仪表</div>
+    <p>设计标准与各界面设计稿导航。移动端按 design/screenshot/ 真机截图 1:1 还原，视觉遵循设计规范。冷银白面板搭配深青灰渐变与琥珀仪表读数，机械刻度与克制动效贯穿每一个交互。</p>
+    <span class="code">主题渐变：linear-gradient(135deg, #1b5e6b · #308f9b · #6bb1b3)</span>
   </div>
 
-  <div class="sec-label">设计标准</div>
+  <div class="sec-label">设计规范 · Design Standard</div>
   <div class="grid">
     <a class="tile" href="standards.html">
-      <div class="ico"><svg><use href="#i-standard"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div><span class="idx">MOD·00</span></div>
       <b>设计规范 · Design Tokens</b>
-      <span>品牌色 / 渐变 / 字体 / 圆角 / 阴影 / 动效 / 组件 / 交互反馈 / 选图与数据隔离</span>
+      <span>渐变 / 银白色阶 / 金属层 / 圆角 / 高光 / 动效 / 组件 / 交互反馈</span>
     </a>
   </div>
 
-  <div class="sec-label">移动端（390px · 共享 shared.css）</div>
+  <div class="sec-label">移动端 · 390px · 共享 shared.css</div>
   <div class="grid">
     <a class="tile" href="home.html">
-      <div class="ico"><svg><use href="#i-home"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg></div><span class="idx">MOD·01</span></div>
       <b>首页</b>
-      <span>纯功能入口卡片 · 点击进入各功能</span>
+      <span>纯功能入口卡片 · 点击进入各功能模块</span>
     </a>
     <a class="tile" href="crop.html">
-      <div class="ico"><svg><use href="#i-crop"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg></div><span class="idx">MOD·02</span></div>
       <b>裁剪</b>
-      <span>固定框 · 画布与比例 · 空态 A / 编辑态 B</span>
+      <span>固定框 · 画布与比例 · 空态 A / 编辑态 B / 确认 C</span>
     </a>
     <a class="tile" href="resize.html">
-      <div class="ico"><svg><use href="#i-resize"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div><span class="idx">MOD·03</span></div>
       <b>尺寸与比例</b>
-      <span>填充方式 · 目标尺寸 · 空态 A / 编辑态 B</span>
+      <span>填充方式 · 目标尺寸 · 空态 A / 编辑态 B / 确认 C</span>
     </a>
     <a class="tile" href="export.html">
-      <div class="ico"><svg><use href="#i-export"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></div><span class="idx">MOD·04</span></div>
       <b>格式转换</b>
       <span>输出格式 · 质量 · 预估体积 · 空态 A / 编辑态 B</span>
     </a>
     <a class="tile" href="annotate.html">
-      <div class="ico"><svg><use href="#i-annotate"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div><span class="idx">MOD·05</span></div>
       <b>标注</b>
-      <span>标注工具 · 视图 · 模糊 · 空态 A / 编辑态 B</span>
+      <span>标注工具 · 视图 · 模糊 · 空态 A / 编辑态 B / 确认 C</span>
     </a>
     <a class="tile" href="batch.html">
-      <div class="ico"><svg><use href="#i-batch"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><span class="idx">MOD·06</span></div>
       <b>批量处理</b>
       <span>多图列表 · 统一配置 · 水印 · 空态 A / 配置 B / 导出中 C / 完成 D</span>
     </a>
     <a class="tile" href="about.html">
-      <div class="ico"><svg><use href="#i-about"/></svg></div>
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></div><span class="idx">MOD·07</span></div>
       <b>关于</b>
-      <span>版本与隐私说明</span>
+      <span>版本与隐私说明 · 诊断日志入口 · 开源许可</span>
+    </a>
+    <a class="tile" href="logs.html">
+      <div class="tile-top"><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></div><span class="idx">MOD·08</span></div>
+      <b>诊断日志</b>
+      <span>全局操作记录 · 时间倒序 · 最近三次会话 · 顶部导出</span>
     </a>
   </div>
 
-  <p class="footer">图标统一为内联 SVG 线性风格（24px / stroke 1.8 / 圆角端点），全局禁止 emoji 图标<br>所有页面返回均指向本页 design/index.html</p>
+  <p class="footer">图标统一为内联 SVG 线性风格（24px / stroke 1.8 / 圆角端点）<span class="dot"></span>全局禁止 emoji 图标<br>所有页面返回均指向本页 design/index.html</p>
 </div>
 </body>
 </html>
