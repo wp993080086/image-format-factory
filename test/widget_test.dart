@@ -149,6 +149,13 @@ Future<void> _bootHome(
   tester.view.physicalSize = viewSize;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
+  // 首页扫描线/流水线/标语均为循环动画，禁用系统动效使 pumpAndSettle 可收敛
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(() {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+  });
   await tester.pumpWidget(
     ProviderScope(
       overrides: [

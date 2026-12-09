@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'theme.dart';
 import '../features/about/about_page.dart';
+import '../features/about/logs_page.dart';
 import '../features/annotate/annotate_page.dart';
 import '../features/batch/batch_page.dart';
 import '../features/crop/crop_page.dart';
@@ -30,6 +31,9 @@ abstract final class AppRoutes {
 
   /// 关于页：版本、隐私说明、开源许可、诊断日志（PRD 十三 / 十六章）。
   static const about = '/about';
+
+  /// 诊断日志页：会话分组 + 时间轴日志 + 导出（design/logs.html）。
+  static const logs = '/logs';
 }
 
 /// 显式指定转场时长（MaterialPage 默认的 300ms 由 Route 内部决定，主题改不到），
@@ -91,6 +95,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.about,
         pageBuilder: (context, state) => _page(state.pageKey, const AboutPage()),
+      ),
+      GoRoute(
+        path: AppRoutes.logs,
+        pageBuilder: (context, state) => _page(state.pageKey, const LogsPage()),
       ),
     ],
   );

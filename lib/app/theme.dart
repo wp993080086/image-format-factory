@@ -7,27 +7,27 @@ import '../ui/app_tokens.dart';
 ///
 /// 全部取值来自 [AppTokens]，与 design/standards.html 保持一致。
 abstract final class AppTheme {
-  /// 渐变无法直接作为 seedColor，取品牌渐变的深紫端作为配色种子。
-  static const seedColor = AppTokens.brandPurple;
+  /// 渐变无法直接作为 seedColor，取品牌渐变的深青端作为配色种子。
+  static const seedColor = AppTokens.brandPrimary;
 
   /// 全局系统栏样式：白色状态栏 + 深色图标，启动页到各页面保持一致。
   ///
   /// Android 15+ 强制 edge-to-edge，`statusBarColor` 会被系统忽略，
   /// 真正生效的是图标亮度与绘制在系统栏后面的白色内容/窗口背景。
   static const systemOverlayStyle = SystemUiOverlayStyle(
-    statusBarColor: Colors.white,
+    statusBarColor: Color(0xFFF7FAFB),
     statusBarBrightness: Brightness.light,
     statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
+    systemNavigationBarColor: AppTokens.pageBg,
     systemNavigationBarIconBrightness: Brightness.dark,
   );
 
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
-      primary: AppTokens.brandPurple,
+      primary: AppTokens.brandPrimary,
       onPrimary: Colors.white,
-      primaryContainer: AppTokens.tintCyan,
+      primaryContainer: const Color(0xFFDCEDEF),
       onPrimaryContainer: AppTokens.brandDeep,
       secondary: AppTokens.brandCyan,
       onSecondary: AppTokens.brandDeep,
@@ -80,7 +80,7 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppTokens.brandPurple,
+          backgroundColor: AppTokens.brandPrimary,
           foregroundColor: Colors.white,
           shape: buttonShape,
           padding: const EdgeInsets.symmetric(
@@ -92,7 +92,7 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppTokens.brandPurple,
+          foregroundColor: AppTokens.brandPrimary,
           side: const BorderSide(color: AppTokens.lineStrong),
           shape: buttonShape,
         ),
@@ -105,7 +105,7 @@ abstract final class AppTheme {
       ),
       chipTheme: const ChipThemeData(
         backgroundColor: AppTokens.surface1,
-        selectedColor: AppTokens.brandPurple,
+        selectedColor: AppTokens.brandPrimary,
         disabledColor: AppTokens.surface3,
         showCheckmark: false,
         side: BorderSide(color: AppTokens.lineStrong),
@@ -119,7 +119,7 @@ abstract final class AppTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           backgroundColor: AppTokens.surface2,
-          selectedBackgroundColor: AppTokens.brandPurple,
+          selectedBackgroundColor: AppTokens.brandPrimary,
           foregroundColor: AppTokens.ink2,
           selectedForegroundColor: Colors.white,
           side: const BorderSide(color: AppTokens.lineStrong),
@@ -138,7 +138,7 @@ abstract final class AppTheme {
         inactiveTrackColor: AppTokens.surface3,
         thumbColor: AppTokens.surface1,
         overlayColor: AppTokens.brandCyan.withValues(alpha: 0.16),
-        valueIndicatorColor: AppTokens.brandPurple,
+        valueIndicatorColor: AppTokens.brandPrimary,
         trackHeight: 5,
       ),
       inputDecorationTheme: InputDecorationTheme(

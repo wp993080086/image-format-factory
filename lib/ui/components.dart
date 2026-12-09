@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'app_tokens.dart';
@@ -16,10 +17,223 @@ class AppBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: '返回',
-      icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+      icon: Transform.rotate(
+        angle: math.pi,
+        child: const LineDraw(
+          LineIcon.chevronRight,
+          size: 22,
+          color: AppTokens.ink2,
+        ),
+      ),
       onPressed: onPressed ?? () => Navigator.maybePop(context),
     );
   }
+}
+
+/// 全局顶栏（design/shared.css `.appbar`）：银白渐变底 + 青→琥珀渐变细线。
+///
+/// 所有页面共用，页面只传标题与右侧动作，不再各自复制渐变与描边。
+class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const AppAppBar({
+    super.key,
+    required this.title,
+    this.actions,
+    this.leading,
+    this.automaticallyImplyLeading = true,
+    this.height = 54,
+  });
+
+  final String title;
+  final List<Widget>? actions;
+  final Widget? leading;
+  final bool automaticallyImplyLeading;
+  final double height;
+
+  @override
+  Size get preferredSize => Size.fromHeight(height);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      automaticallyImplyLeading: automaticallyImplyLeading,
+      leading: leading,
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight(650),
+          color: AppTokens.ink1,
+          letterSpacing: 0.4,
+        ),
+      ),
+      centerTitle: true,
+      actions: actions,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      toolbarHeight: height,
+      flexibleSpace: const Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFF6F9FA), Color(0xFFF0F4F6)],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    Color(0x802B8794),
+                    Color(0x66D3902F),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 全局屏幕底纹（design/shared.css `.screen`）：冷银白底 + 20px 网格 + 缓慢扫描线。
+///
+/// 扫描线只在有动画时运行；系统开启「减弱动效」时保留静态底纹。
+class AppScreen extends StatefulWidget {
+  const AppScreen({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    this.scan = true,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool scan;
+
+  @override
+  State<AppScreen> createState() => _AppScreenState();
+}
+
+class _AppScreenState extends State<AppScreen>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _scan;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scan &&
+        !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations) {
+      _scan = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 9),
+      )..repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scan?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scan = _scan;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned.fill(child: AppScreenGrid()),
+        Positioned.fill(child: Padding(padding: widget.padding, child: widget.child)),
+        if (scan != null)
+          AnimatedBuilder(
+            animation: scan,
+            builder: (context, _) {
+              final top = -140 + 1040 * scan.value;
+              return Positioned(
+                top: top,
+                left: 0,
+                right: 0,
+                height: 120,
+                child: const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Color(0x0D2B8794),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// 全局屏幕网格底纹（设计稿 .screen 背景：20px 网格 + 顶部径向青光）。
+/// 供 AppScreen 及需要铺底的页面复用，避免各页重复实现。
+class AppScreenGrid extends StatelessWidget {
+  const AppScreenGrid({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const CustomPaint(painter: _ScreenGridPainter());
+  }
+}
+
+class _ScreenGridPainter extends CustomPainter {
+  const _ScreenGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = AppTokens.pageBg,
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.1),
+          radius: 1.1,
+          colors: [Color(0x142B8794), Colors.transparent],
+        ).createShader(Offset.zero & size),
+    );
+    final grid = Paint()
+      ..color = const Color(0x0C2B5F6E)
+      ..strokeWidth = 1;
+    for (var x = 0.0; x <= size.width; x += 20) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = 0.0; y <= size.height; y += 20) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScreenGridPainter old) => false;
 }
 
 /// 按压缩放：统一所有可点击元素的按压反馈（设计稿 :active scale）。
@@ -83,7 +297,7 @@ class AppCard extends StatelessWidget {
         boxShadow: AppTokens.shadows,
         gradient: tinted
             ? const LinearGradient(
-                colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+                colors: [AppTokens.tintCyan, AppTokens.tintAmber],
               )
             : null,
       ),
@@ -252,7 +466,107 @@ class AppPanel extends StatelessWidget {
   }
 }
 
-/// 统一处理中态：线性进度 + 阶段文案，不使用无限旋转指示器。
+/// 设计稿 .progress-track：6px 轨道 + 115° 青/浅青斜纹流动填充。
+/// 斜纹每 20px 交替（brandCyan / brandSteel），1.1s 线性循环；减弱动效时静止。
+class AppProgressBar extends StatefulWidget {
+  const AppProgressBar({super.key, required this.value, this.height = 6});
+
+  /// 进度 0.0–1.0。
+  final double value;
+  final double height;
+
+  @override
+  State<AppProgressBar> createState() => _AppProgressBarState();
+}
+
+class _AppProgressBarState extends State<AppProgressBar>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _phase = ValueNotifier(0);
+  Ticker? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        .disableAnimations) {
+      _ticker = createTicker((elapsed) {
+        // 一个条纹周期（20px）内平移，保证无缝循环。
+        _phase.value = (elapsed.inMicroseconds / 1100000) % 1;
+      })..start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _phase,
+      builder: (context, phase, _) => CustomPaint(
+        painter: _ProgressBarPainter(
+          value: widget.value.clamp(0.0, 1.0),
+          phase: phase,
+        ),
+        size: Size(double.infinity, widget.height),
+      ),
+    );
+  }
+}
+
+class _ProgressBarPainter extends CustomPainter {
+  const _ProgressBarPainter({required this.value, required this.phase});
+
+  final double value;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(size.height / 2);
+    final track = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    canvas.drawRRect(track, Paint()..color = AppTokens.surface3);
+    canvas.drawRRect(
+      track,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0x1A1E3C48),
+    );
+    if (value <= 0) return;
+
+    final fillWidth = size.width * value;
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, fillWidth, size.height),
+        radius,
+      ),
+    );
+    // CSS 115deg 渐变方向 (sin115°, -cos115°)≈(0.906,0.423)，
+    // 旋转 25° 使条纹轴对齐画布 x 轴，画竖直交替色带。
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(25 * math.pi / 180);
+    final span = size.width + size.height + 80;
+    final shift = phase * 20;
+    final cyan = Paint()..color = AppTokens.brandCyan;
+    final steel = Paint()..color = AppTokens.brandSteel;
+    for (var x = -span / 2 - 20 + shift; x < span / 2 + 20; x += 20) {
+      canvas.drawRect(Rect.fromLTWH(x, -span / 2, 10, span), cyan);
+      canvas.drawRect(Rect.fromLTWH(x + 10, -span / 2, 10, span), steel);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ProgressBarPainter old) =>
+      old.value != value || old.phase != phase;
+}
+
+/// 统一处理中态：流动斜纹进度 + 阶段文案，不使用无限旋转指示器。
 class AppBusyState extends StatelessWidget {
   const AppBusyState({super.key, required this.label, this.value});
 
@@ -265,7 +579,7 @@ class AppBusyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: 240, child: LinearProgressIndicator(value: value)),
+          SizedBox(width: 240, child: AppProgressBar(value: value ?? 0.5)),
           const SizedBox(height: AppTokens.spaceLg),
           Text(label),
         ],
@@ -306,7 +620,7 @@ class AppIconBadge extends StatelessWidget {
     this.icon, {
     super.key,
     this.size = 42,
-    this.color = AppTokens.brandPurple,
+    this.color = AppTokens.brandPrimary,
   });
 
   final IconData icon;
@@ -322,7 +636,7 @@ class AppIconBadge extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+          colors: [AppTokens.tintCyan, AppTokens.tintAmber],
         ),
         borderRadius: BorderRadius.circular(AppTokens.radiusSm + 1),
         border: Border.all(color: AppTokens.brandCyan.withValues(alpha: 0.14)),
@@ -357,7 +671,7 @@ class AppListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = Row(
       children: [
-        AppIconBadge(icon, size: 38, color: iconColor ?? AppTokens.brandPurple),
+        AppIconBadge(icon, size: 38, color: iconColor ?? AppTokens.brandPrimary),
         const SizedBox(width: AppTokens.spaceMd + 1),
         Expanded(
           child: Column(
@@ -737,7 +1051,7 @@ class AppSelectField<T> extends StatelessWidget {
                         const Icon(
                           Icons.check,
                           size: 16,
-                          color: AppTokens.brandPurple,
+                          color: AppTokens.brandPrimary,
                         ),
                     ],
                   ),
@@ -798,10 +1112,10 @@ class AppChoiceChip extends StatelessWidget {
       scale: 0.95,
       child: ChipTheme(
         data: chipTheme.copyWith(
-          selectedColor: AppTokens.brandPurple,
+          selectedColor: AppTokens.brandPrimary,
           side: BorderSide(
             color: enabled && selected
-                ? AppTokens.brandPurple
+                ? AppTokens.brandPrimary
                 : AppTokens.lineStrong,
           ),
           labelStyle: TextStyle(
@@ -943,7 +1257,7 @@ class AppSliderField extends StatelessWidget {
                 text,
                 textAlign: TextAlign.right,
                 style: const TextStyle(
-                  color: AppTokens.brandPurple,
+                  color: AppTokens.brandPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1027,7 +1341,7 @@ class AppSegmented<T> extends StatelessWidget {
                 width: thumbWidth,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppTokens.brandPurple,
+                    color: AppTokens.brandPrimary,
                     borderRadius: BorderRadius.circular(bordered ? 8 : 9),
                     boxShadow: AppTokens.shadows,
                   ),
@@ -1168,7 +1482,7 @@ class _AppPickEmptyState extends State<AppPickEmpty> {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+            colors: [AppTokens.tintCyan, AppTokens.tintAmber],
           ),
           borderRadius: BorderRadius.circular(18),
           border: const Border(
@@ -1179,7 +1493,7 @@ class _AppPickEmptyState extends State<AppPickEmpty> {
           child: LineDraw(
             LineIcon.plus,
             size: 30,
-            color: AppTokens.brandPurple,
+            color: AppTokens.brandPrimary,
           ),
         ),
       ),
@@ -1275,7 +1589,7 @@ class AppOutlineButton extends StatelessWidget {
                 fontSize: 14,
                 fontWeight: const FontWeight(650),
                 letterSpacing: 0.2,
-                color: enabled ? AppTokens.brandPurple : AppTokens.ink3,
+                color: enabled ? AppTokens.brandPrimary : AppTokens.ink3,
               ),
               child: Padding(padding: padding!, child: child),
             ),
@@ -1347,7 +1661,7 @@ Future<bool> showAppConfirmDialog(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x7516182B),
+    barrierColor: const Color(0x73193039),
     builder: (context) => AlertDialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -1362,12 +1676,12 @@ Future<bool> showAppConfirmDialog(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppTokens.tintCyan, AppTokens.tintPurple],
+                colors: [AppTokens.tintCyan, AppTokens.tintAmber],
               ),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Center(
-              child: LineDraw(icon, size: 24, color: AppTokens.brandPurple),
+              child: LineDraw(icon, size: 24, color: AppTokens.brandPrimary),
             ),
           ),
           const SizedBox(height: 12),

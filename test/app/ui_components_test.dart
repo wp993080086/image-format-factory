@@ -233,10 +233,10 @@ void main() {
     expect(theme.appBarTheme.titleTextStyle?.fontWeight, const FontWeight(650));
   });
 
-  test('全局系统栏为白底深色图标，启动页与应用内保持一致', () {
+  test('全局系统栏为银白底深色图标，启动页与应用内保持一致', () {
     final overlay = AppTheme.light().appBarTheme.systemOverlayStyle;
 
-    expect(overlay?.statusBarColor, Colors.white);
+    expect(overlay?.statusBarColor, const Color(0xFFF7FAFB));
     expect(overlay?.statusBarIconBrightness, Brightness.dark);
     expect(overlay?.statusBarBrightness, Brightness.light);
   });
@@ -251,13 +251,13 @@ void main() {
     );
 
     final chipTheme = tester.widget<ChipTheme>(find.byType(ChipTheme)).data;
-    expect(chipTheme.selectedColor, AppTokens.brandPurple);
+    expect(chipTheme.selectedColor, AppTokens.brandPrimary);
     expect(chipTheme.labelStyle?.color, Colors.white);
 
     final segmented = AppTheme.light().segmentedButtonTheme.style;
     expect(
       segmented?.backgroundColor?.resolve(const {WidgetState.selected}),
-      AppTokens.brandPurple,
+      AppTokens.brandPrimary,
     );
     expect(
       segmented?.foregroundColor?.resolve(const {WidgetState.selected}),

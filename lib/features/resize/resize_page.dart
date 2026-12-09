@@ -380,7 +380,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                   isSelected: _lockRatio,
                   icon: const Icon(Icons.link),
                   selectedIcon: const Icon(Icons.link),
-                  color: _lockRatio ? AppTokens.brandPurple : AppTokens.ink4,
+                  color: _lockRatio ? AppTokens.brandPrimary : AppTokens.ink4,
                 ),
               ),
               Tooltip(

@@ -17,12 +17,7 @@ const _positionLabels = <WatermarkPosition, String>{
 };
 
 /// 水印预设色（色块选择）。
-const _watermarkColors = <int>[
-  0xFFFFFFFF,
-  0xFF000000,
-  0xFFFF0000,
-  0xFF2196F3,
-];
+const _watermarkColors = <int>[0xFFFFFFFF, 0xFF000000, 0xFFFF0000, 0xFF2196F3];
 
 /// 批量任务页（v0.5 / M3）：选多图 → 一次配置 → 批量出图，单图 = N=1。
 class BatchPage extends ConsumerWidget {
@@ -47,34 +42,37 @@ class BatchPage extends ConsumerWidget {
         ],
       ),
       // 读取 / 解码缩略图期间与裁剪页一致：整页线性进度 + 文案
-      body: state.stage == BatchStage.picking
-          ? const AppBusyState(label: '正在读取图片…')
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  padding: const EdgeInsets.all(AppTokens.spaceLg),
-                  children: [
-                    _PickerCard(state: state, notifier: notifier),
-                    const SizedBox(height: AppTokens.spaceLg),
-                    if (state.stage == BatchStage.configuring) ...[
-                      _ConfigCard(config: state.config, notifier: notifier),
+      body: AppScreen(
+        padding: EdgeInsets.zero,
+        child: state.stage == BatchStage.picking
+            ? const AppBusyState(label: '正在读取图片…')
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    padding: const EdgeInsets.all(AppTokens.spaceLg),
+                    children: [
+                      _PickerCard(state: state, notifier: notifier),
                       const SizedBox(height: AppTokens.spaceLg),
-                      GradientButton(
-                        onPressed: notifier.run,
-                        child: Text('批量导出（${state.items.length} 张）'),
-                      ),
+                      if (state.stage == BatchStage.configuring) ...[
+                        _ConfigCard(config: state.config, notifier: notifier),
+                        const SizedBox(height: AppTokens.spaceLg),
+                        GradientButton(
+                          onPressed: notifier.run,
+                          child: Text('批量导出（${state.items.length} 张）'),
+                        ),
+                      ],
+                      if (state.stage == BatchStage.running) ...[
+                        _ProgressCard(state: state),
+                      ],
+                      if (state.stage == BatchStage.done) ...[
+                        _ResultCard(state: state, notifier: notifier),
+                      ],
                     ],
-                    if (state.stage == BatchStage.running) ...[
-                      _ProgressCard(state: state),
-                    ],
-                    if (state.stage == BatchStage.done) ...[
-                      _ResultCard(state: state, notifier: notifier),
-                    ],
-                  ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -122,9 +120,9 @@ class _PickerCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: AppTokens.spaceXs),
               child: Text(
                 '多图一次配置：格式/调色/水印/标注，可导出动图',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppTokens.ink3,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTokens.ink3),
               ),
             ),
             Padding(
@@ -142,7 +140,7 @@ class _PickerCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: AppTokens.spaceSm),
               child: Text(
                 '已跳过 ${state.skippedDuplicates} 张重复图片',
-                style: const TextStyle(color: AppTokens.brandPurple),
+                style: const TextStyle(color: AppTokens.brandPrimary),
               ),
             ),
           if (!isEmpty) ...[
@@ -326,7 +324,9 @@ class _ConfigCard extends StatelessWidget {
             onChanged: (on) => notifier.updateConfig(
               // copyWith 的 watermark 传 null 表示「不改」，需显式 clearWatermark 清除
               on
-                  ? config.copyWith(watermark: const TextWatermark(text: '图片格式工厂'))
+                  ? config.copyWith(
+                      watermark: const TextWatermark(text: '图片格式工厂'),
+                    )
                   : config.copyWith(clearWatermark: true),
             ),
           ),
@@ -349,7 +349,8 @@ class _ConfigCard extends StatelessWidget {
                   AppChoiceChip(
                     label: entry.value,
                     dense: true,
-                    selected: !config.watermark!.repeat &&
+                    selected:
+                        !config.watermark!.repeat &&
                         config.watermark!.position == entry.key,
                     onSelected: (_) => notifier.updateConfig(
                       config.copyWith(
@@ -458,7 +459,7 @@ class _ColorSwatch extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? AppTokens.brandPurple : Colors.transparent,
+            color: selected ? AppTokens.brandPrimary : Colors.transparent,
             width: 1.5,
           ),
         ),
@@ -488,7 +489,7 @@ class _ProgressCard extends StatelessWidget {
         children: [
           Text('正在处理 ${p?.done ?? 0}/${p?.total ?? state.items.length}'),
           const SizedBox(height: AppTokens.spaceSm),
-          LinearProgressIndicator(value: p?.fraction ?? 0),
+          AppProgressBar(value: p?.fraction ?? 0),
           if (p?.currentName != null) ...[
             const SizedBox(height: AppTokens.spaceSm),
             Text(

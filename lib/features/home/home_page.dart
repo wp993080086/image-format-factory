@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../ui/app_tokens.dart';
+import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import 'engine_animation.dart';
 
 /// 首页：纯功能入口（设计稿 home.html / 设计规范 08 节）。
 ///
@@ -19,26 +24,32 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('图片格式工厂'),
+      appBar: AppAppBar(
+        title: '图片格式工厂',
         actions: [
           IconButton(
             tooltip: '关于',
             onPressed: () => context.push(AppRoutes.about),
-            icon: const Icon(Icons.info_outline),
+            icon: const LineDraw(
+              LineIcon.info,
+              size: 22,
+              color: AppTokens.ink2,
+            ),
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-            children: [
-              const _FeatureGrid(),
-              const SizedBox(height: 30),
-              const _HomeSign(),
-            ],
+      body: AppScreen(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              children: const [
+                EngineAnimation(),
+                SizedBox(height: 16),
+                _FeatureGrid(),
+                _HomeSign(),
+              ],
+            ),
           ),
         ),
       ),
@@ -46,11 +57,19 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// 功能入口数据：图标 / 标题 / 英文小标 / 路由 / 彩色渐变。
+/// 功能入口数据：图标 / 标题 / 英文小标 / 路由 / 渐变色 / 编号。
 class _Entry {
-  const _Entry(this.icon, this.title, this.tag, this.route, this.colors,
-      {this.query});
+  const _Entry(
+    this.number,
+    this.icon,
+    this.title,
+    this.tag,
+    this.route,
+    this.colors, {
+    this.query,
+  });
 
+  final String number;
   final LineIcon icon;
   final String title;
   final String tag;
@@ -59,34 +78,34 @@ class _Entry {
   /// 附加路由查询参数（如导出面板的 `entry=compress`），null 则不带参数。
   final String? query;
 
-  /// 设计稿首页专属彩色渐变（140deg，青/靛/紫按功能区分）。
+  /// 设计稿首页专属渐变（140deg）。
   final List<Color> colors;
 }
 
 const _entries = <_Entry>[
-  _Entry(LineIcon.batch, '批量处理', 'BATCH', AppRoutes.pipeline, [
-    Color(0xFF3FD6D0),
-    Color(0xFF2AA7B5),
+  _Entry('01', LineIcon.batch, '批量处理', 'BATCH', AppRoutes.pipeline, [
+    Color(0xFF1B5E6B),
+    Color(0xFF2B8794),
   ]),
-  _Entry(LineIcon.crop, '裁剪', 'CROP', AppRoutes.crop, [
-    Color(0xFF5B6EE8),
-    Color(0xFF3D47A8),
+  _Entry('02', LineIcon.crop, '裁剪', 'CROP', AppRoutes.crop, [
+    Color(0xFF2B8794),
+    Color(0xFF3F9FAE),
   ]),
-  _Entry(LineIcon.image, '尺寸与比例', 'RESIZE', AppRoutes.resize, [
-    Color(0xFF7A6EE8),
-    Color(0xFF55309A),
+  _Entry('03', LineIcon.image, '尺寸与比例', 'RESIZE', AppRoutes.resize, [
+    Color(0xFF164A56),
+    Color(0xFF2B8794),
   ]),
-  _Entry(LineIcon.swap, '格式转换', 'CONVERT', AppRoutes.exportPanel, [
-    Color(0xFF3FB8D8),
-    Color(0xFF2E6FA8),
+  _Entry('04', LineIcon.swap, '格式转换', 'CONVERT', AppRoutes.exportPanel, [
+    Color(0xFF397A86),
+    Color(0xFF6BB1B3),
   ]),
-  _Entry(LineIcon.compress, '图片压缩', 'COMPRESS', AppRoutes.exportPanel, [
-    Color(0xFF4FC9A8),
-    Color(0xFF2F8F86),
+  _Entry('05', LineIcon.compress, '图片压缩', 'COMPRESS', AppRoutes.exportPanel, [
+    Color(0xFF3F7D6B),
+    Color(0xFF5C9E86),
   ], query: 'compress'),
-  _Entry(LineIcon.annotate, '标注与打码', 'ANNOTATE', AppRoutes.annotate, [
-    Color(0xFF9A6EE8),
-    Color(0xFF6B3F9E),
+  _Entry('06', LineIcon.annotate, '标注与打码', 'ANNOTATE', AppRoutes.annotate, [
+    Color(0xFFB87628),
+    Color(0xFFD3902F),
   ]),
 ];
 
@@ -95,7 +114,6 @@ class _FeatureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 卡高 = 15×2 上下内边距 + 46 图标（设计稿 .home-screen .feature）
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -107,6 +125,7 @@ class _FeatureGrid extends StatelessWidget {
       children: [
         for (final entry in _entries)
           _FeatureCard(
+            number: entry.number,
             icon: entry.icon,
             title: entry.title,
             tag: entry.tag,
@@ -124,6 +143,7 @@ class _FeatureGrid extends StatelessWidget {
 
 class _FeatureCard extends StatefulWidget {
   const _FeatureCard({
+    required this.number,
     required this.icon,
     required this.title,
     required this.tag,
@@ -131,6 +151,7 @@ class _FeatureCard extends StatefulWidget {
     required this.onTap,
   });
 
+  final String number;
   final LineIcon icon;
   final String title;
   final String tag;
@@ -142,18 +163,15 @@ class _FeatureCard extends StatefulWidget {
 }
 
 class _FeatureCardState extends State<_FeatureCard> {
-  // 按压状态由 InkWell 统一驱动：单一手势识别器，命中即反馈；
-  // 之前外层 PressScale 与内层 InkWell 双识别器竞争，点击响应迟滞
+  // 单一手势识别器：PressScale 与点击共用，避免双识别器竞争导致点击迟滞。
   bool _down = false;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedScale(
-      scale: _down ? 0.97 : 1,
+      scale: _down ? 0.96 : 1,
       duration: AppTokens.durationFast,
       curve: AppTokens.ease,
-      // 卡片装饰画在 InkWell 的 Ink 上，整张卡（含内边距区）都在命中范围内；
-      // 之前装饰在外层 AppCard、InkWell 包在 Padding 内，点边缘无响应
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -164,72 +182,82 @@ class _FeatureCardState extends State<_FeatureCard> {
           borderRadius: BorderRadius.circular(AppTokens.radiusMd),
           child: Ink(
             decoration: BoxDecoration(
-              color: AppTokens.surface1,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFDFEFE), Color(0xFFF2F6F8)],
+              ),
               borderRadius: BorderRadius.circular(AppTokens.radiusMd),
               border: Border.all(color: AppTokens.line),
               boxShadow: AppTokens.shadows,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
-            child: Row(
+            padding: EdgeInsets.zero,
+            child: Stack(
               children: [
-                // 彩色渐变图标容器：46×46 / 圆角 14 / 白色线性图标 23px
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: widget.colors,
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 15,
                     ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: const Border(
-                      top: BorderSide(color: Color(0x59FFFFFF)),
+                    child: Row(
+                      children: [
+                        _FeatureIcon(icon: widget.icon, colors: widget.colors),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.25,
+                                  fontWeight: FontWeight(650),
+                                  color: AppTokens.ink1,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                widget.tag,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: AppTokens.monoFontFamily,
+                                  fontFamilyFallback:
+                                      AppTokens.monoFontFallback,
+                                  fontSize: 9,
+                                  height: 1.15,
+                                  fontWeight: FontWeight(700),
+                                  letterSpacing: 1.6,
+                                  color: AppTokens.brandCyan,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x29330867),
-                        blurRadius: 12,
-                        offset: Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: LineDraw(widget.icon, size: 23, color: Colors.white),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.25,
-                          fontWeight: FontWeight(650),
-                          color: AppTokens.ink1,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        widget.tag,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          height: 1.15,
-                          fontWeight: FontWeight(650),
-                          letterSpacing: 1.1,
-                          color: AppTokens.ink4,
-                        ),
-                      ),
-                    ],
+                // 设计稿 .fno：相对卡片顶/右定位的右上角角标，不与标题齐平。
+                Positioned(
+                  top: 8,
+                  right: 10,
+                  child: Text(
+                    widget.number,
+                    style: const TextStyle(
+                      fontFamily: AppTokens.monoFontFamily,
+                      fontFamilyFallback: AppTokens.monoFontFallback,
+                      fontSize: 9,
+                      fontWeight: FontWeight(700),
+                      letterSpacing: 0.5,
+                      color: AppTokens.ink4,
+                    ),
                   ),
                 ),
               ],
@@ -241,22 +269,197 @@ class _FeatureCardState extends State<_FeatureCard> {
   }
 }
 
-/// 底部标语（设计稿 .home-sign）。
-class _HomeSign extends StatelessWidget {
-  const _HomeSign();
+/// 46×46 渐变图标：白色线性图标 + 仪表刻度内环 + 顶部高光。
+class _FeatureIcon extends StatelessWidget {
+  const _FeatureIcon({required this.icon, required this.colors});
+
+  final LineIcon icon;
+  final List<Color> colors;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Text(
-        '让每一张图片，刚刚好',
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight(540),
-          letterSpacing: 0.3,
-          color: AppTokens.ink4,
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
         ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x381E3C48),
+            blurRadius: 12,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x4DFFFFFF), Colors.transparent],
+                  stops: [0, 0.55],
+                ),
+              ),
+            ),
+          ),
+          // 仪表刻度内环（.fi::after）
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: const Color(0x47FFFFFF)),
+                ),
+              ),
+            ),
+          ),
+          Center(child: LineDraw(icon, size: 23, color: Colors.white)),
+        ],
       ),
     );
   }
+}
+
+/// 底部标语（design/home.html `.home-sign`）：左星 + 文字 + 右星呼吸。
+class _HomeSign extends StatefulWidget {
+  const _HomeSign();
+
+  @override
+  State<_HomeSign> createState() => _HomeSignState();
+}
+
+class _HomeSignState extends State<_HomeSign>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _seconds = ValueNotifier(0);
+  Ticker? _ticker;
+
+  bool _animated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
+      _animated = true;
+      _ticker = createTicker((elapsed) {
+        _seconds.value = elapsed.inMicroseconds / 1000000;
+      })..start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _seconds.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 26),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _Sparkle(seconds: _seconds, phase: 0, animated: _animated),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 9),
+            child: Text(
+              '让每一张图片，刚刚好',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight(540),
+                letterSpacing: 0.5,
+                color: AppTokens.ink4,
+              ),
+            ),
+          ),
+          _Sparkle(seconds: _seconds, phase: 1.3, animated: _animated),
+        ],
+      ),
+    );
+  }
+}
+
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({
+    required this.seconds,
+    required this.phase,
+    required this.animated,
+  });
+
+  final ValueNotifier<double> seconds;
+  final double phase;
+  final bool animated;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animated) return const _SparkleMark(opacity: 0.75);
+    return ValueListenableBuilder<double>(
+      valueListenable: seconds,
+      builder: (context, t, _) {
+        final p = ((t + phase) / 2.6) % 1;
+        final opacity = 0.5 + 0.5 * (0.5 - 0.5 * math.cos(p * math.pi * 2));
+        return _SparkleMark(opacity: opacity);
+      },
+    );
+  }
+}
+
+/// 四芒星填充标记（design/home.html `.home-sign-mark` 的 SVG path）。
+class _SparkleMark extends StatelessWidget {
+  const _SparkleMark({required this.opacity});
+
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size.square(14),
+      painter: _SparklePainter(opacity),
+    );
+  }
+}
+
+class _SparklePainter extends CustomPainter {
+  const _SparklePainter(this.opacity);
+
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24;
+    final path = Path()
+      ..moveTo(12 * s, 2 * s)
+      ..lineTo(14.2 * s, 8.6 * s)
+      ..lineTo(21 * s, 12 * s)
+      ..lineTo(14.2 * s, 15.4 * s)
+      ..lineTo(12 * s, 22 * s)
+      ..lineTo(9.8 * s, 15.4 * s)
+      ..lineTo(3 * s, 12 * s)
+      ..lineTo(9.8 * s, 8.6 * s)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppTokens.accentAmber.withValues(alpha: opacity)
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) => old.opacity != opacity;
 }

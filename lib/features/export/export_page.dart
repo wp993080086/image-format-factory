@@ -72,32 +72,35 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     _buildThumb(state);
     return Scaffold(
       appBar: AppBar(title: Text(widget.title), leading: const AppBackButton()),
-      body: switch (state.stage) {
-        EditorStage.empty => _EmptyView(
-          onPick: () => _controller.pickAndLoad(),
-        ),
-        EditorStage.detecting ||
-        EditorStage.decoding ||
-        EditorStage.exporting => _BusyView(state: state),
-        EditorStage.editable => _buildPanel(state),
-        EditorStage.done => ExportDoneView(
-          savedPath: state.exportedPath,
-          onContinue: () => _controller.continueEditing(),
-          onFinish: () {
-            // 结束本次会话：清空状态后一律回首页。
-            // 从功能页 push 进来时若 pop 回去，会看到一个已清空的编辑页。
-            _controller.reset();
-            context.go(AppRoutes.home);
-          },
-        ),
-        _ => ExportFailureView(
-          state: state,
-          onRetryImport: () => _controller.pickAndLoad(),
-          onBackToPanel: () => _controller.continueEditing(),
-          onRetryExport: () =>
-              ref.read(exportParamsProvider(_feature).notifier).startExport(),
-        ),
-      },
+      body: AppScreen(
+        padding: EdgeInsets.zero,
+        child: switch (state.stage) {
+          EditorStage.empty => _EmptyView(
+            onPick: () => _controller.pickAndLoad(),
+          ),
+          EditorStage.detecting ||
+          EditorStage.decoding ||
+          EditorStage.exporting => _BusyView(state: state),
+          EditorStage.editable => _buildPanel(state),
+          EditorStage.done => ExportDoneView(
+            savedPath: state.exportedPath,
+            onContinue: () => _controller.continueEditing(),
+            onFinish: () {
+              // 结束本次会话：清空状态后一律回首页。
+              // 从功能页 push 进来时若 pop 回去，会看到一个已清空的编辑页。
+              _controller.reset();
+              context.go(AppRoutes.home);
+            },
+          ),
+          _ => ExportFailureView(
+            state: state,
+            onRetryImport: () => _controller.pickAndLoad(),
+            onBackToPanel: () => _controller.continueEditing(),
+            onRetryExport: () =>
+                ref.read(exportParamsProvider(_feature).notifier).startExport(),
+          ),
+        },
+      ),
     );
   }
 
@@ -217,7 +220,12 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     Uint8List? thumb;
     try {
       thumb = await _thumbInIsolate(
-        bytes, cropArea, circle, resize, sourceSize, annotations,
+        bytes,
+        cropArea,
+        circle,
+        resize,
+        sourceSize,
+        annotations,
       );
     } catch (e, st) {
       // 隔离边界兜底：合成失败回退整图预览并落日志，不阻断导出流程
@@ -239,7 +247,12 @@ class _ExportPageState extends ConsumerState<ExportPage> {
   ) {
     return Isolate.run(
       () => editedThumbIsolate(
-        bytes, cropArea, circle, resize, sourceSize, annotations,
+        bytes,
+        cropArea,
+        circle,
+        resize,
+        sourceSize,
+        annotations,
       ),
     );
   }
@@ -432,10 +445,9 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
                         for (final option in JpegChromaOption.values)
                           (
                             value: option,
-                            label:
-                                option == JpegChromaOption.yuv420
-                                    ? '体积优先'
-                                    : '保留色彩',
+                            label: option == JpegChromaOption.yuv420
+                                ? '体积优先'
+                                : '保留色彩',
                           ),
                       ],
                       selected: params.jpegChroma,
@@ -546,7 +558,11 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
               onPressed: target == ImageFormat.ico && icoSelected.isEmpty
                   ? null
                   : notifier.startExport,
-              icon: const LineDraw(LineIcon.download, size: 18, color: Colors.white),
+              icon: const LineDraw(
+                LineIcon.download,
+                size: 18,
+                color: Colors.white,
+              ),
               label: Text(
                 target == ImageFormat.ico
                     ? '导出 ICO（${icoSelected.length} 个尺寸）'
@@ -561,7 +577,10 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
 
   /// 质量滑块：JPEG 与 WebP 共用同一套参数语义（1–100）。
   /// 拖动中只更新状态，松手（onChangeEnd）才触发体积预估，避免拖动连算。
-  Widget _qualityControl(ExportParamsState params, ExportParamsController notifier) {
+  Widget _qualityControl(
+    ExportParamsState params,
+    ExportParamsController notifier,
+  ) {
     return AppSliderField(
       label: '质量',
       value: params.quality.toDouble(),
@@ -794,11 +813,7 @@ class _EstimateShimmerState extends State<_EstimateShimmer>
             return const LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [
-                Colors.transparent,
-                Colors.white,
-                Colors.transparent,
-              ],
+              colors: [Colors.transparent, Colors.white, Colors.transparent],
               stops: [0.0, 0.5, 1.0],
             ).createShader(bounds.shift(Offset(dx, 0)));
           },
@@ -859,7 +874,7 @@ class _HintBar extends StatelessWidget {
           const Icon(
             Icons.info_outline,
             size: 18,
-            color: AppTokens.brandPurple,
+            color: AppTokens.brandPrimary,
           ),
           const SizedBox(width: AppTokens.spaceSm),
           Expanded(
@@ -971,7 +986,7 @@ class _EmptyView extends StatelessWidget {
         const SectionLabel('输出格式'),
         PickBlockTap(
           child: AppChipGroup<String>(
-            values: const ['JPEG', 'PNG', 'WebP', 'GIF', 'ICO', 'BMP', 'TIFF'],
+            values: const ['JPEG', 'PNG', 'BMP', 'WebP', 'ICO', 'TIFF', 'GIF'],
             labelOf: (name) => name,
             selected: 'JPEG',
             onSelected: (_) {},
@@ -1102,17 +1117,15 @@ class _EstimatePlaceholder extends StatelessWidget {
   }
 }
 
-/// 预估卡样式（设计稿 .estimate：淡蓝渐变 + 青描边），空态与编辑态共用。
+/// 预估卡样式（设计稿 .estimate：青→琥珀半透明渐变 + 青描边），空态与编辑态共用。
 const Decoration _estimateDecoration = BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFEEF4FF), Color(0xFFEAF7FB)],
+    colors: [Color(0x172B8794), Color(0x14D3902F)],
   ),
   borderRadius: BorderRadius.all(Radius.circular(16)),
-  border: Border.fromBorderSide(
-    BorderSide(color: Color(0x2E30CFD0)),
-  ),
+  border: Border.fromBorderSide(BorderSide(color: Color(0x4D2B8794))),
 );
 
 class _BusyView extends StatelessWidget {

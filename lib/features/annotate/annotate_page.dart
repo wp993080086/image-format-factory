@@ -222,7 +222,7 @@ class _DisabledPanel extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppTokens.brandPurple,
+                    color: AppTokens.brandPrimary,
                   ),
                 ),
               ),
@@ -1255,7 +1255,7 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppTokens.brandPurple,
+              color: AppTokens.brandPrimary,
             ),
           ),
         ),

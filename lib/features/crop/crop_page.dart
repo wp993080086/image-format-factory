@@ -716,7 +716,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                                               const Icon(
                                                 Icons.fit_screen_outlined,
                                                 size: 16,
-                                                color: AppTokens.brandPurple,
+                                                color: AppTokens.brandPrimary,
                                               ),
                                               const SizedBox(
                                                 width: AppTokens.spaceXs,
@@ -726,7 +726,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                                                 style: theme
                                                     .textTheme.labelMedium
                                                     ?.copyWith(
-                                                  color: AppTokens.brandPurple,
+                                                  color: AppTokens.brandPrimary,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
@@ -1001,7 +1001,7 @@ class _SelectionPainter extends CustomPainter {
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = const Color(0xFF2ED3C4);
+      ..color = AppTokens.brandCyan;
     for (final point in _handlePositions(frame, shape).values) {
       canvas.drawCircle(point, radius, fill);
       canvas.drawCircle(point, radius, edge);
