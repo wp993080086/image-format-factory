@@ -76,6 +76,53 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     }
   }
 
+  /// 原生库列表弹窗：与设计稿一致以一行入口打开，
+  /// 列表内每项可再点开查看许可全文。
+  Future<void> _showNativeLicenseList() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          side: const BorderSide(color: AppTokens.line),
+        ),
+        backgroundColor: AppTokens.surface1,
+        title: const Text('原生库许可'),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final lib in nativeLibraryLicenses)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${lib.name} ${lib.version}'),
+                  subtitle: Text('${lib.license} · ${lib.purpose}'),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: AppTokens.ink4,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _showNativeLicense(lib);
+                  },
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 展示原生库的许可全文（LGPL-3.0 要求分发时附许可文本）。
   Future<void> _showNativeLicense(NativeLibraryLicense lib) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -130,15 +177,22 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppTokens.spaceLg),
             children: [
-              // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行
+              // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行，行间分割线；
+              // 卡片水平内边距 16px（对应 .card 的四周内边距），行自身只留竖向 13px
               const AppCard(
-                padding: EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+                padding: EdgeInsets.fromLTRB(
+                  AppTokens.spaceLg,
+                  AppTokens.spaceXs,
+                  AppTokens.spaceLg,
+                  AppTokens.spaceXs,
+                ),
                 child: Column(
                   children: [
                     AppListTile(
                       icon: Icons.photo_size_select_large,
                       title: appName,
                       subtitle: '版本 $appVersionLabel',
+                      divider: true,
                     ),
                     AppListTile(
                       icon: Icons.person_outline,
@@ -223,8 +277,11 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               const SizedBox(height: AppTokens.spaceLg),
               const SectionLabel('开源许可'),
               AppCard(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppTokens.spaceXs,
+                padding: const EdgeInsets.fromLTRB(
+                  AppTokens.spaceLg,
+                  AppTokens.spaceXs,
+                  AppTokens.spaceLg,
+                  AppTokens.spaceXs,
                 ),
                 child: Column(
                   children: [
@@ -244,52 +301,16 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                         applicationVersion: appVersionLabel,
                       ),
                     ),
-                    Theme(
-                      data: Theme.of(context).copyWith(
-                        dividerColor: AppTokens.line,
-                        listTileTheme: Theme.of(context).listTileTheme.copyWith(
-                          iconColor: AppTokens.brandPurple,
-                          titleTextStyle: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight(620),
-                            color: AppTokens.ink1,
-                          ),
-                          subtitleTextStyle: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppTokens.ink3,
-                          ),
-                        ),
+                    AppListTile(
+                      icon: Icons.extension_outlined,
+                      title: '原生库许可',
+                      subtitle: 'Windows 端随包分发的编解码库',
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: AppTokens.ink4,
                       ),
-                      child: ExpansionTile(
-                        leading: const Icon(
-                          Icons.extension_outlined,
-                          size: 20,
-                          color: AppTokens.brandPurple,
-                        ),
-                        title: const Text('原生库许可'),
-                        subtitle: const Text('Windows 端随包分发的编解码库'),
-                        childrenPadding: const EdgeInsets.fromLTRB(
-                          AppTokens.spaceMd,
-                          0,
-                          AppTokens.spaceMd,
-                          AppTokens.spaceSm,
-                        ),
-                        children: [
-                          for (final lib in nativeLibraryLicenses)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text('${lib.name} ${lib.version}'),
-                              subtitle: Text('${lib.license} · ${lib.purpose}'),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 16,
-                                color: AppTokens.ink4,
-                              ),
-                              onTap: () => _showNativeLicense(lib),
-                            ),
-                        ],
-                      ),
+                      onTap: _showNativeLicenseList,
                     ),
                   ],
                 ),

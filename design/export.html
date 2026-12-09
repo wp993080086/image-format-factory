@@ -7,10 +7,9 @@
 <link rel="stylesheet" href="shared.css">
 </head>
 <body class="detail">
-<div class="topbar detail-topbar">
-  <a class="back-link" href="../index.html"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>返回设计稿目录</a>
+<div class="page-top">
+  <a class="page-back" href="index.html"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
   <h1>格式转换</h1>
-  <p>④ 格式转换 · 格式与压缩</p>
 </div>
 <div class="detail-stage">
   <div class="state-pair">
@@ -31,8 +30,8 @@
             <span class="chip active">JPEG</span><span class="chip disabled">PNG</span><span class="chip disabled">BMP</span><span class="chip disabled">WebP</span><span class="chip disabled">ICO</span><span class="chip disabled">TIFF</span><span class="chip disabled">GIF</span>
           </div>
           <div class="card disabled">
-            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:640"><span>质量</span><span style="color:var(--brand-purple)">85</span></div>
-            <div class="slider"></div>
+            <div style="font-size:13px;font-weight:640;margin-bottom:2px">质量</div>
+            <div class="slider-row"><div class="slider"></div><span class="slider-val">85</span></div>
             <div class="section-title" style="margin-bottom:7px">色度抽样</div>
             <div class="seg"><button class="active">体积优先</button><button>保留色彩</button></div>
             <p class="shot-note">4:2:0 · 体积更小，网页与照片常用</p>
@@ -60,8 +59,8 @@
             <span class="chip active">JPEG</span><span class="chip">PNG</span><span class="chip">BMP</span><span class="chip">WebP</span><span class="chip">ICO</span><span class="chip">TIFF</span><span class="chip">GIF</span>
           </div>
           <div class="card">
-            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:640"><span>质量</span><span style="color:var(--brand-purple)">85</span></div>
-            <div class="slider"></div>
+            <div style="font-size:13px;font-weight:640;margin-bottom:2px">质量</div>
+            <div class="slider-row"><div class="slider"></div><span class="slider-val">85</span></div>
             <div class="section-title" style="margin-bottom:7px">色度抽样</div>
             <div class="seg"><button class="active">体积优先</button><button>保留色彩</button></div>
             <p class="shot-note">4:2:0 · 体积更小，网页与照片常用</p>
@@ -72,7 +71,6 @@
       </div>
     </div>
   </div>
-  <div class="screen-label">④ 格式转换 · 空态 A / 编辑态 B</div>
 </div>
 </body>
 </html>

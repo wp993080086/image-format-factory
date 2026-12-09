@@ -61,4 +61,5 @@ app.*.map.json
 /dist/
 
 #
-.screenshots/
+.screenshots
+.trae-html-share-packages

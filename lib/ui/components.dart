@@ -392,22 +392,21 @@ class AppListTile extends StatelessWidget {
     );
     return Column(
       children: [
+        // 设计稿 .list-row 的行内边距为 13px
         if (onTap != null)
           PressScale(
             child: InkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(AppTokens.radiusXs),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppTokens.spaceMd,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 13),
                 child: row,
               ),
             ),
           )
         else
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
+            padding: const EdgeInsets.symmetric(vertical: 13),
             child: row,
           ),
         if (divider)

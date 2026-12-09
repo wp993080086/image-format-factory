@@ -192,13 +192,68 @@ abstract final class AppTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.android: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.iOS: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.windows: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.linux: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.macOS: _SlideFadePageTransitionsBuilder(),
         },
       ),
     );
+  }
+}
+
+/// 页面切换转场：新页整屏从右侧推入，旧页向左视差退让，松手后按原路反转。
+///
+/// 只用 SlideTransition 改 transform（GPU 合成层，不触发页面树 rebuild）。
+/// 刻意不做淡入：页面半透明时会透出底下未移走的旧页，文字/卡片叠成「残影」。
+/// 整屏推入则两层始终不重叠，是标准的 iOS/Material 推入语义。
+/// 纯 framework 实现，Android / iOS / 鸿蒙 / Windows 共用一套。
+abstract final class AppPageTransitions {
+  /// 进/出场时长由 Route 决定，go_router 侧统一取这两个值。
+  static const duration = Duration(milliseconds: 350);
+  static const reverseDuration = Duration(milliseconds: 300);
+
+  // easeInOutCubic：整屏位移需要两端减速才稳，曲线对称、返回时同样顺。
+  static const _curve = Curves.easeInOutCubic;
+  // 新页从右侧整屏外滑入：不透明覆盖，杜绝半透明叠加的残影。
+  static final Animatable<Offset> _enterTranslation = Tween<Offset>(
+    begin: const Offset(1, 0),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: _curve));
+  // 旧页被覆盖时以较慢速度向左视差退让，制造前后层次。
+  static final Animatable<Offset> _exitTranslation = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(-0.3, 0),
+  ).chain(CurveTween(curve: _curve));
+
+  /// 供 PageTransitionsTheme 与 go_router CustomTransitionPage 共用的动画树。
+  static Widget build(
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return SlideTransition(
+      position: _exitTranslation.animate(secondaryAnimation),
+      child: SlideTransition(
+        position: _enterTranslation.animate(animation),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _SlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SlideFadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return AppPageTransitions.build(animation, secondaryAnimation, child);
   }
 }

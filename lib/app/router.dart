@@ -1,7 +1,9 @@
 import 'package:bot_toast/bot_toast.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'theme.dart';
 import '../features/about/about_page.dart';
 import '../features/annotate/annotate_page.dart';
 import '../features/batch/batch_page.dart';
@@ -30,6 +32,17 @@ abstract final class AppRoutes {
   static const about = '/about';
 }
 
+/// 显式指定转场时长（MaterialPage 默认的 300ms 由 Route 内部决定，主题改不到），
+/// 并复用 [AppPageTransitions] 的动画树，保证与各平台的 PageTransitionsTheme 一致。
+Page<void> _page(LocalKey key, Widget child) => CustomTransitionPage<void>(
+      key: key,
+      child: child,
+      transitionDuration: AppPageTransitions.duration,
+      reverseTransitionDuration: AppPageTransitions.reverseDuration,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          AppPageTransitions.build(animation, secondaryAnimation, child),
+    );
+
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.home,
@@ -38,19 +51,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const HomePage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const HomePage()),
       ),
       GoRoute(
         path: AppRoutes.crop,
-        builder: (context, state) => const CropPage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const CropPage()),
       ),
       GoRoute(
         path: AppRoutes.resize,
-        builder: (context, state) => const ResizePage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const ResizePage()),
       ),
       GoRoute(
         path: AppRoutes.exportPanel,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           // ?from=<feature>：延续来源功能的编辑会话（裁剪/尺寸/标注导出）
           final from = switch (state.uri.queryParameters['from']) {
             'crop' => EditorFeature.crop,
@@ -64,20 +77,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               : state.uri.queryParameters['entry'] == 'compress'
                   ? '图片压缩'
                   : '格式转换';
-          return ExportPage(source: from, title: title);
+          return _page(state.pageKey, ExportPage(source: from, title: title));
         },
       ),
       GoRoute(
         path: AppRoutes.annotate,
-        builder: (context, state) => const AnnotatePage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const AnnotatePage()),
       ),
       GoRoute(
         path: AppRoutes.pipeline,
-        builder: (context, state) => const BatchPage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const BatchPage()),
       ),
       GoRoute(
         path: AppRoutes.about,
-        builder: (context, state) => const AboutPage(),
+        pageBuilder: (context, state) => _page(state.pageKey, const AboutPage()),
       ),
     ],
   );

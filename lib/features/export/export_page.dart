@@ -740,7 +740,9 @@ class _EstimateBarState extends State<EstimateBar> {
                     )
                   : SizedBox(
                       height: 20,
-                      child: Center(
+                      width: double.infinity,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
                         child: Text(
                           detail,
                           key: ValueKey(detail),

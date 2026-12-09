@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 设计稿 Token（对应 design/standards.html 与 design/mobile/shared.css）。
+/// 设计稿 Token（对应 design/standards.html 与 design/shared.css）。
 ///
 /// 所有页面的颜色、圆角、间距、阴影、动效都必须从这里取值，
 /// 不允许在页面里写死数值，保证与 HTML 设计稿严格一致。

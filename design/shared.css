@@ -20,11 +20,6 @@
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:var(--font);color:var(--ink-1);background:#e8ebf3;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 
-  /* 设计稿顶部栏（白色） */
-  .topbar{background:#fff;color:var(--ink-1);padding:28px 32px;border-bottom:1px solid var(--line)}
-  .topbar h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
-  .topbar p{font-size:13px;color:var(--ink-3);margin-top:7px;letter-spacing:.1px}
-
   /* 手机外壳 */
   .phone{width:390px;background:#fff;border-radius:46px;border:10px solid #16181f;box-shadow:0 30px 70px rgba(18,20,36,.26),0 8px 20px rgba(18,20,36,.14),inset 0 0 0 2px #2c2f3a;overflow:hidden;position:relative}
   .statusbar{height:40px;background:#fff;color:var(--ink-1);display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font-size:13px;font-weight:650;letter-spacing:.2px}
@@ -33,6 +28,7 @@
   .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:112px;height:24px;background:#16181f;border-radius:0 0 16px 16px;z-index:3}
   .appbar{height:54px;display:flex;align-items:center;justify-content:center;position:relative;padding:0 14px;background:#fff;border-bottom:1px solid var(--line)}
   .appbar h2{font-size:17px;font-weight:650;letter-spacing:-.2px}
+  /* appbar 返回键 */
   .appbar .back{position:absolute;left:8px;width:38px;height:38px;display:grid;place-items:center;color:var(--ink-1)}
   .appbar .back svg{width:22px;height:22px;stroke-width:2}
   .appbar .act{position:absolute;right:10px;display:flex;align-items:center;gap:2px}
@@ -89,9 +85,14 @@
   .switch::after{content:"";position:absolute;width:21px;height:21px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform var(--t-base) var(--ease);box-shadow:0 1px 4px rgba(0,0,0,.22)}
   .switch.on{background:var(--brand-gradient);box-shadow:var(--glow)}
   .switch.on::after{transform:translateX(19px)}
-  .slider{height:5px;border-radius:5px;background:linear-gradient(to right,var(--brand-cyan),var(--brand-purple) 76%,var(--surface-3) 76%);position:relative;margin:16px 0}
-  .slider::after{content:"";position:absolute;right:24%;top:50%;transform:translateY(-50%);width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid var(--brand-cyan);box-shadow:0 2px 6px rgba(48,207,208,.4)}
-  .slider.plain{background:linear-gradient(to right,var(--brand-cyan),var(--brand-purple) 50%,var(--surface-3) 50%)}
+  /* 滑条（对齐 AppSliderField + sliderTheme）：激活段纯品牌青、未激活段 surface-3，白色滑块无描边 */
+  .slider{height:5px;border-radius:5px;background:linear-gradient(to right,var(--brand-cyan) 76%,var(--surface-3) 76%);position:relative;margin:16px 0}
+  .slider::after{content:"";position:absolute;right:24%;top:50%;transform:translateY(-50%);width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(22,24,43,.16)}
+  .slider.plain{background:linear-gradient(to right,var(--brand-cyan) 50%,var(--surface-3) 50%)}
+  /* 值贴轨道末端（对齐 AppSliderField：轨道 flex:1 + 值固定 32px 右对齐） */
+  .slider-row{display:flex;align-items:center;gap:8px}
+  .slider-row .slider{flex:1;margin:0}
+  .slider-val{flex:0 0 32px;text-align:right;color:var(--brand-purple);font-weight:600;font-size:13px}
   .slider.plain::after{right:50%}
 
   /* 首页 */
@@ -125,8 +126,9 @@
   .home-sign-mark svg{width:14px;height:14px;fill:currentColor;stroke:none}
 
   /* 功能页独立选图空态：进入功能即先选图，图片不跨功能共享 */
-  .pick-empty{height:100%;min-height:170px;border:1.5px dashed var(--line-strong);border-radius:var(--r-md);background:var(--surface-1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;cursor:pointer;transition:border-color var(--t-base) var(--ease),background var(--t-base) var(--ease)}
-  .pick-empty:hover{border-color:var(--brand-cyan);background:linear-gradient(140deg,var(--tint-cyan),var(--tint-purple))}
+  /* 空态选图框（对齐 AppPickEmpty）：无底色只有虚线框，hover 仅虚线变品牌青 */
+  .pick-empty{height:100%;min-height:170px;border:1.5px dashed var(--line-strong);border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;cursor:pointer;transition:border-color var(--t-base) var(--ease)}
+  .pick-empty:hover{border-color:var(--brand-cyan)}
   .pick-empty:active{transform:scale(.99)}
   .pick-empty .plus{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--tint-cyan),var(--tint-purple));color:var(--brand-purple);display:grid;place-items:center;box-shadow:var(--shadow-inset)}
   .pick-empty .plus svg{width:30px;height:30px;stroke-width:1.8}
@@ -187,15 +189,17 @@
   .pc-body p{font-size:12px;color:var(--ink-3)}
   .pc-arrow{width:18px;height:18px;color:var(--ink-4);flex:0 0 18px}
 
+  /* 详情页顶部：圆圈返回键 + 一行标题（距屏幕左侧/顶部 32px） */
+  .page-top{display:flex;align-items:center;gap:12px;padding:32px 32px 0;width:100%}
+  .page-back{width:34px;height:34px;flex:0 0 34px;border:1.5px solid var(--line-strong);border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--ink-1);text-decoration:none;box-shadow:var(--shadow-1);transition:color var(--t-base) var(--ease),border-color var(--t-base) var(--ease)}
+  .page-back:hover{color:var(--brand-purple);border-color:var(--brand-purple)}
+  .page-back svg{width:18px;height:18px;stroke-width:2}
+  .page-top h1{font-size:17px;font-weight:650;letter-spacing:-.2px}
+
   /* 详情页 */
   body.detail{background:#e8ebf3;min-height:100vh}
-  .detail-topbar{text-align:center;padding:20px 32px 22px;position:relative}
-  .back-link{position:absolute;left:32px;top:28px;display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-size:13px;font-weight:550;transition:color var(--t-base) var(--ease)}
-  .back-link:hover{color:var(--brand-purple)}
-  .back-link svg{width:16px;height:16px}
-  .detail-stage{display:flex;flex-direction:column;align-items:center;padding:40px 20px 64px}
+  .detail-stage{display:flex;flex-direction:column;align-items:center;padding:24px 20px 64px}
   .detail-stage .phone{flex:0 0 auto}
-  .detail-stage .screen-label{margin-top:20px;font-size:13px;color:var(--ink-3);font-weight:520;letter-spacing:.2px}
 
   /* ===== 按真机截图还原：Android 状态栏 / 截图中的面板与控件 ===== */
   .statusbar .sb-time{font-variant-numeric:tabular-nums;font-size:13px;font-weight:700}
@@ -210,7 +214,8 @@
   .shot-photo{position:relative;overflow:hidden;background:#e9eaf2}
   .shot-photo img{display:block;width:100%;height:100%;object-fit:cover}
   .shot-photo.pick{background:transparent;display:grid;place-items:center}
-  .shot-photo.pick .pick-empty{width:214px;height:180px;min-height:180px}
+  /* 空态虚线框撑满画布留白区（对齐应用：与编辑态图片区域等大） */
+  .shot-photo.pick .pick-empty{width:100%;height:100%}
   .shot-canvas .shot-photo{height:545px}
   .shot-canvas.center-photo{display:flex;justify-content:center;align-items:flex-start}
   .shot-canvas.center-photo .shot-photo{width:270px;height:532px;flex:0 0 270px}
@@ -259,11 +264,8 @@
   /* 批量处理截图卡片 */
   .batch-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .batch-head b{font-size:16px;font-weight:680}
-  .batch-sub{font-size:12px;color:var(--ink-3);font-weight:600;margin:14px 0 8px}
   .batch-rows .img-tile{padding:8px 0;border-bottom:1px solid var(--line)}
   .batch-rows .img-tile:last-child{border-bottom:0;padding-bottom:0}
-  .select-box{width:100%;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:12px;padding:13px 14px;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--ink-2)}
-  .select-box svg{width:16px;height:16px;color:var(--ink-3)}
 
   /* 编辑态底部：小「重选」+ 大「导出」 */
   .btn-row .btn.btn-reselect{flex:0 0 32%;padding:14px 8px}
