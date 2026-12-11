@@ -1,10 +1,16 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_info.dart';
 import '../../core/di/providers.dart';
 import '../../core/log/app_logger.dart';
 import '../../core/log/log_file.dart';
 import '../../core/log/log_retention.dart';
+import '../../core/platform/app_platform.dart';
+import '../../services/file/export_service.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
@@ -50,12 +56,9 @@ class _LogsPageState extends ConsumerState<LogsPage> {
       for (final name in names) {
         final text = await readLogFile(name);
         if (text == null) continue;
-        final entries = text
-            .split('\n')
-            .map(_parse)
-            .whereType<_Entry>()
-            .toList()
-          ..sort((a, b) => b.time.compareTo(a.time));
+        final entries =
+            text.split('\n').map(_parse).whereType<_Entry>().toList()
+              ..sort((a, b) => b.time.compareTo(a.time));
         if (entries.isEmpty) continue;
         loaded.add(_Session(label: name, entries: entries));
       }
@@ -106,13 +109,48 @@ class _LogsPageState extends ConsumerState<LogsPage> {
     return _LogType.action;
   }
 
+  /// 排障时最需要的前置信息。
+  String get _diagnosticHeader =>
+      '$appName $appVersionLabel\n'
+      '运行平台：${AppPlatform.current.displayName}';
+
+  /// `imageformatfactory-log-20261111-101500.txt`
+  String get _diagnosticFileName {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}${two(now.month)}${two(now.day)}'
+        '-${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    return 'imageformatfactory-log-$stamp.txt';
+  }
+
   Future<void> _export() async {
     if (_exporting) return;
     setState(() => _exporting = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(diagnosticsProvider)();
-    } catch (_) {
-      // 导出失败由 about 页同源逻辑处理，这里不打断查看
+      final text = await ref.read(diagnosticsProvider)(
+        header: _diagnosticHeader,
+      );
+      final result = await ref
+          .read(exportServiceProvider)
+          .saveAs(
+            suggestedName: _diagnosticFileName,
+            bytes: Uint8List.fromList(utf8.encode(text)),
+            extensions: const ['txt'],
+            label: '文本文件',
+            mimeTypes: const ['text/plain'],
+          );
+      // 用户取消保存面板：什么都不做，不算失败
+      if (result == null) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('诊断日志已保存：${displaySavedPath(result.savedPath)}'),
+        ),
+      );
+    } catch (e, st) {
+      AppLogger.error('导出诊断日志失败', name: 'logs', error: e, stackTrace: st);
+      messenger.showSnackBar(const SnackBar(content: Text('导出失败，请重试')));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -157,7 +195,12 @@ class _LogsPageState extends ConsumerState<LogsPage> {
 }
 
 class _Session {
-  _Session({required this.label, this.now = false, this.start, required this.entries});
+  _Session({
+    required this.label,
+    this.now = false,
+    this.start,
+    required this.entries,
+  });
 
   final String label;
   final bool now;
@@ -166,7 +209,12 @@ class _Session {
 }
 
 class _Entry {
-  _Entry({required this.time, required this.type, required this.title, this.detail});
+  _Entry({
+    required this.time,
+    required this.type,
+    required this.title,
+    this.detail,
+  });
 
   final String time;
   final _LogType type;
@@ -187,14 +235,14 @@ class _MetaBar extends StatelessWidget {
     return AppCard(
       child: Row(
         children: [
-          Expanded(child: _Meta(value: '$sessions', label: '会话')),
-          Expanded(child: _Meta(value: '$total', label: '条记录')),
+          Expanded(
+            child: _Meta(value: '$sessions', label: '会话'),
+          ),
+          Expanded(
+            child: _Meta(value: '$total', label: '条记录'),
+          ),
           const Expanded(
-            child: _Meta(
-              value: '记录中',
-              label: '本次进程',
-              live: true,
-            ),
+            child: _Meta(value: '记录中', label: '本次进程', live: true),
           ),
         ],
       ),
@@ -255,11 +303,7 @@ class _TipText extends StatelessWidget {
     return const Text(
       '记录本次启动后的全部操作，按时间倒序排列。最多保留最近 3 次会话，'
       '应用进程结束后自动清空。导出前请确认内容不含敏感路径。',
-      style: TextStyle(
-        fontSize: 11.5,
-        color: AppTokens.ink3,
-        height: 1.55,
-      ),
+      style: TextStyle(fontSize: 11.5, color: AppTokens.ink3, height: 1.55),
     );
   }
 }
@@ -338,18 +382,18 @@ class _LogRow extends StatelessWidget {
   final _Entry entry;
 
   Color get _dotColor => switch (entry.type) {
-        _LogType.system => AppTokens.info,
-        _LogType.page => AppTokens.brandCyan,
-        _LogType.tap => AppTokens.accentAmber,
-        _LogType.action => AppTokens.success,
-      };
+    _LogType.system => AppTokens.info,
+    _LogType.page => AppTokens.brandCyan,
+    _LogType.tap => AppTokens.accentAmber,
+    _LogType.action => AppTokens.success,
+  };
 
   String get _typeLabel => switch (entry.type) {
-        _LogType.system => '系统',
-        _LogType.page => '页面',
-        _LogType.tap => '点击',
-        _LogType.action => '操作',
-      };
+    _LogType.system => '系统',
+    _LogType.page => '页面',
+    _LogType.tap => '点击',
+    _LogType.action => '操作',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +421,10 @@ class _LogRow extends StatelessWidget {
             child: Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: _dotColor, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: _dotColor,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
           Expanded(
@@ -407,7 +454,10 @@ class _LogRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     entry.detail!,
-                    style: const TextStyle(fontSize: 10.5, color: AppTokens.ink4),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppTokens.ink4,
+                    ),
                   ),
                 ],
               ],

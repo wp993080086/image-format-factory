@@ -407,10 +407,26 @@ void main() {
     final canvasRect = tester.getRect(find.byKey(const ValueKey('cropCanvas')));
     final imageRect = tester.getRect(image);
     // 图片在留白区内按 contain 居中，因此实际间距 ≥ 16px（还含上下/左右居中余量）。
-    expect(imageRect.top - canvasRect.top, greaterThanOrEqualTo(15.5), reason: '上方应有留白');
-    expect(imageRect.bottom - canvasRect.bottom, lessThanOrEqualTo(-15.5), reason: '下方应有留白');
-    expect(imageRect.left - canvasRect.left, greaterThanOrEqualTo(15.5), reason: '左侧应有留白');
-    expect(imageRect.right - canvasRect.right, lessThanOrEqualTo(-15.5), reason: '右侧应有留白');
+    expect(
+      imageRect.top - canvasRect.top,
+      greaterThanOrEqualTo(15.5),
+      reason: '上方应有留白',
+    );
+    expect(
+      imageRect.bottom - canvasRect.bottom,
+      lessThanOrEqualTo(-15.5),
+      reason: '下方应有留白',
+    );
+    expect(
+      imageRect.left - canvasRect.left,
+      greaterThanOrEqualTo(15.5),
+      reason: '左侧应有留白',
+    );
+    expect(
+      imageRect.right - canvasRect.right,
+      lessThanOrEqualTo(-15.5),
+      reason: '右侧应有留白',
+    );
     final originalSize = tester.getSize(image);
 
     await tester.tap(find.text('圆形'));
@@ -438,14 +454,26 @@ void main() {
     await tester.pumpAndSettle();
 
     final imageRect = tester.getRect(find.byType(Image));
-    expect(imageRect.left - canvasRect.left, greaterThanOrEqualTo(15.5),
-        reason: '图片左侧不能进入留白区');
-    expect(imageRect.right - canvasRect.right, lessThanOrEqualTo(-15.5),
-        reason: '图片右侧不能超出画布');
-    expect(imageRect.top - canvasRect.top, greaterThanOrEqualTo(15.5),
-        reason: '图片上方不能进入留白区');
-    expect(imageRect.bottom - canvasRect.bottom, lessThanOrEqualTo(-15.5),
-        reason: '图片下方不能超出画布');
+    expect(
+      imageRect.left - canvasRect.left,
+      greaterThanOrEqualTo(15.5),
+      reason: '图片左侧不能进入留白区',
+    );
+    expect(
+      imageRect.right - canvasRect.right,
+      lessThanOrEqualTo(-15.5),
+      reason: '图片右侧不能超出画布',
+    );
+    expect(
+      imageRect.top - canvasRect.top,
+      greaterThanOrEqualTo(15.5),
+      reason: '图片上方不能进入留白区',
+    );
+    expect(
+      imageRect.bottom - canvasRect.bottom,
+      lessThanOrEqualTo(-15.5),
+      reason: '图片下方不能超出画布',
+    );
   });
 
   testWidgets('裁剪页：拖动手柄按累计位移线性缩放，不会越拖越快地暴涨', (tester) async {
@@ -701,13 +729,20 @@ void main() {
     expect(find.text('第三方组件许可'), findsOneWidget);
   });
 
-  testWidgets('关于页：导出诊断日志走保存通道', (tester) async {
+  testWidgets('关于页诊断日志入口进日志页，导出走保存通道', (tester) async {
     final export = _FakeExportService();
     await _bootHome(tester, exportService: export);
     await tester.tap(find.byTooltip('关于'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('导出诊断日志'));
+    // 设计稿 about.html：诊断日志区只有一个带右箭头的入口卡，
+    // 点进日志页才导出；关于页不再单独放说明+导出按钮卡。
+    expect(find.text('操作记录 · 最近 3 次会话'), findsOneWidget);
+    expect(find.text('导出诊断日志'), findsNothing);
+
+    await tester.tap(find.text('操作记录 · 最近 3 次会话'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('导出日志'));
     await tester.pumpAndSettle();
 
     expect(export.savedNames.length, 1);
@@ -787,10 +822,8 @@ void main() {
     await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
-    String fieldText(String label) => tester
-        .widget<TextField>(_field(label))
-        .controller!
-        .text;
+    String fieldText(String label) =>
+        tester.widget<TextField>(_field(label)).controller!.text;
 
     final widthField = _field('宽（px）');
     final lock = find.byIcon(Icons.link);
@@ -839,10 +872,8 @@ void main() {
     await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
-    String fieldText(String label) => tester
-        .widget<TextField>(_field(label))
-        .controller!
-        .text;
+    String fieldText(String label) =>
+        tester.widget<TextField>(_field(label)).controller!.text;
 
     final widthField = _field('宽（px）');
     final lock = find.byIcon(Icons.link);
@@ -972,8 +1003,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
     Finder deleteFinder() =>
         find.byWidgetPredicate((w) => w is IconButton && w.tooltip == '删除');
 
@@ -1068,8 +1100,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
     final center = tester.getCenter(
       find.byKey(const ValueKey('annotateCanvas')),
     );
@@ -1118,8 +1151,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     // 矩形工具拖出一个框，落块后自动选中
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
@@ -1160,8 +1194,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '圆形'));
     await tester.pumpAndSettle();
@@ -1240,8 +1275,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
     await tester.pumpAndSettle();
@@ -1287,8 +1323,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     // 先画一个矩形并选中
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
@@ -1327,8 +1364,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     // 文字工具创建一条文字（工具保持为文字，不切回选择）
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
@@ -1396,8 +1434,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
     await tester.pumpAndSettle();
@@ -1447,8 +1486,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '昵称条'));
     await tester.pumpAndSettle();
@@ -1488,8 +1528,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(Scaffold).first),
     );
-    List<Annotation> anns() =>
-        container.read(editorControllerProvider(EditorFeature.annotate)).annotations;
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
 
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
     await tester.pumpAndSettle();

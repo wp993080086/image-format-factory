@@ -670,7 +670,8 @@ class _EstimateBarState extends State<EstimateBar> {
     // 高度一致，避免预估条在出现与消失之间反复跳动
     final String detail;
     if (estimate == null) {
-      detail = '暂无预估结果';
+      // 设计稿 export.html 状态 A：选图后显示预估结果
+      detail = '选图后显示预估结果';
     } else {
       final value = estimate;
       final String ratio;

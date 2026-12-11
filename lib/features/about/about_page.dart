@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,15 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../app/app_info.dart';
 import '../../app/router.dart';
 import '../../app/native_licenses.dart';
-import '../../core/di/providers.dart';
 import '../../core/log/app_logger.dart';
-import '../../core/platform/app_platform.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
-import '../../ui/line_icon.dart';
-import '../../services/file/export_service.dart';
 
-/// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志导出。
+/// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志入口。
 ///
 /// 隐私说明与许可声明是 Windows Store / 各 Android 应用市场的上架硬要求，
 /// 即使应用完全离线也必须提供，因此放在显眼位置而不是折叠起来。
@@ -29,55 +22,6 @@ class AboutPage extends ConsumerStatefulWidget {
 }
 
 class _AboutPageState extends ConsumerState<AboutPage> {
-  bool _exporting = false;
-
-  /// 诊断日志头部：排障时最需要的前置信息。
-  String get _diagnosticHeader =>
-      '$appName $appVersionLabel\n'
-      '运行平台：${AppPlatform.current.displayName}';
-
-  /// `imageformatfactory-log-20261111-101500.txt`
-  String get _diagnosticFileName {
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final stamp =
-        '${now.year}${two(now.month)}${two(now.day)}'
-        '-${two(now.hour)}${two(now.minute)}${two(now.second)}';
-    return 'imageformatfactory-log-$stamp.txt';
-  }
-
-  Future<void> _exportDiagnostics() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final text = await ref.read(diagnosticsProvider)(
-        header: _diagnosticHeader,
-      );
-      final result = await ref
-          .read(exportServiceProvider)
-          .saveAs(
-            suggestedName: _diagnosticFileName,
-            bytes: Uint8List.fromList(utf8.encode(text)),
-            extensions: const ['txt'],
-            label: '文本文件',
-            mimeTypes: const ['text/plain'],
-          );
-      // 用户取消保存面板：什么都不做，不算失败
-      if (result == null) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('诊断日志已保存：${displaySavedPath(result.savedPath)}'),
-        ),
-      );
-    } catch (e, st) {
-      AppLogger.error('导出诊断日志失败', name: 'about', error: e, stackTrace: st);
-      messenger.showSnackBar(const SnackBar(content: Text('导出失败，请重试')));
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
-
   /// 原生库列表弹窗：与设计稿一致以一行入口打开，
   /// 列表内每项可再点开查看许可全文。
   Future<void> _showNativeLicenseList() async {
@@ -240,11 +184,11 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 // 设计稿 .about-list-card：左右 16px、上下 0，行自身竖向 13px
                 AppCard(
                   padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.spaceLg,
-                ),
-                child: AppListTile(
-                  icon: Icons.description_outlined,
-                  title: '诊断日志',
+                    horizontal: AppTokens.spaceLg,
+                  ),
+                  child: AppListTile(
+                    icon: Icons.description_outlined,
+                    title: '诊断日志',
                     subtitle: '操作记录 · 最近 3 次会话',
                     trailing: const Icon(
                       Icons.chevron_right,
@@ -252,45 +196,6 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                       color: AppTokens.ink4,
                     ),
                     onTap: () => context.push(AppRoutes.logs),
-                  ),
-                ),
-                const SizedBox(height: AppTokens.spaceMd),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '日志只保存在本机应用目录，最多保留最近 3 次会话、'
-                        '单个会话上限 2MB。遇到问题时可导出发给开发者，'
-                        '导出前请自行确认其中不含敏感路径。',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: AppTokens.spaceMd),
-                      // 设计稿 .btn-outline.btn-sm：白底描边小按钮
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppOutlineButton(
-                          onPressed: _exporting ? null : _exportDiagnostics,
-                          expanded: false,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const LineDraw(
-                                LineIcon.download,
-                                size: 18,
-                                color: AppTokens.brandPrimary,
-                              ),
-                              const SizedBox(width: AppTokens.spaceXs + 2),
-                              Text(_exporting ? '正在导出…' : '导出诊断日志'),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: AppTokens.spaceLg),

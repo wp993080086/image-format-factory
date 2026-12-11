@@ -136,7 +136,10 @@ class _AppScreenState extends State<AppScreen>
   void initState() {
     super.initState();
     if (widget.scan &&
-        !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        !WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
             .disableAnimations) {
       _scan = AnimationController(
         vsync: this,
@@ -158,7 +161,9 @@ class _AppScreenState extends State<AppScreen>
       fit: StackFit.expand,
       children: [
         const Positioned.fill(child: AppScreenGrid()),
-        Positioned.fill(child: Padding(padding: widget.padding, child: widget.child)),
+        Positioned.fill(
+          child: Padding(padding: widget.padding, child: widget.child),
+        ),
         if (scan != null)
           AnimatedBuilder(
             animation: scan,
@@ -208,10 +213,7 @@ class _ScreenGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = AppTokens.pageBg,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppTokens.pageBg);
     canvas.drawRect(
       Offset.zero & size,
       Paint()
@@ -446,10 +448,14 @@ class AppPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppTokens.spaceMd),
+    this.grid = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+
+  /// 操作区底纹：为 true 时面板内铺 20px 网格（裁剪/尺寸/标注页）。
+  final bool grid;
 
   @override
   Widget build(BuildContext context) {
@@ -458,9 +464,22 @@ class AppPanel extends StatelessWidget {
         color: AppTokens.surface1,
         border: Border(top: BorderSide(color: AppTokens.line)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(padding: padding, child: child),
+      child: Stack(
+        children: [
+          if (grid)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: AppScreenGrid(),
+                ),
+              ),
+            ),
+          SafeArea(
+            top: false,
+            child: Padding(padding: padding, child: child),
+          ),
+        ],
       ),
     );
   }
@@ -468,11 +487,12 @@ class AppPanel extends StatelessWidget {
 
 /// 设计稿 .progress-track：6px 轨道 + 115° 青/浅青斜纹流动填充。
 /// 斜纹每 20px 交替（brandCyan / brandSteel），1.1s 线性循环；减弱动效时静止。
+/// value 为 null 时单向从 0 推进到满，短暂停留后归零重来（不会倒退）。
 class AppProgressBar extends StatefulWidget {
-  const AppProgressBar({super.key, required this.value, this.height = 6});
+  const AppProgressBar({super.key, this.value, this.height = 6});
 
-  /// 进度 0.0–1.0。
-  final double value;
+  /// 进度 0.0–1.0；null 表示不确定进度，由组件自动推进。
+  final double? value;
   final double height;
 
   @override
@@ -482,24 +502,40 @@ class AppProgressBar extends StatefulWidget {
 class _AppProgressBarState extends State<AppProgressBar>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _phase = ValueNotifier(0);
+  final ValueNotifier<double> _progress = ValueNotifier(0);
   Ticker? _ticker;
 
   @override
   void initState() {
     super.initState();
-    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations) {
       _ticker = createTicker((elapsed) {
         // 一个条纹周期（20px）内平移，保证无缝循环。
         _phase.value = (elapsed.inMicroseconds / 1100000) % 1;
+        if (widget.value == null) {
+          // 单程 1.4s 从 0 长到满，到顶后保持 0.25s 再归零重来（只前进不倒退）。
+          const cycle = 1650000;
+          const grow = 1400000;
+          final e = elapsed.inMicroseconds % cycle;
+          _progress.value = e >= grow ? 1 : _smooth(e / grow);
+        }
       })..start();
+    } else if (widget.value == null) {
+      _progress.value = 1;
     }
   }
+
+  static double _smooth(double t) => t * t * (3 - 2 * t);
 
   @override
   void dispose() {
     _ticker?.dispose();
     _phase.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -507,12 +543,15 @@ class _AppProgressBarState extends State<AppProgressBar>
   Widget build(BuildContext context) {
     return ValueListenableBuilder<double>(
       valueListenable: _phase,
-      builder: (context, phase, _) => CustomPaint(
-        painter: _ProgressBarPainter(
-          value: widget.value.clamp(0.0, 1.0),
-          phase: phase,
+      builder: (context, phase, _) => ValueListenableBuilder<double>(
+        valueListenable: _progress,
+        builder: (context, progress, _) => CustomPaint(
+          painter: _ProgressBarPainter(
+            value: (widget.value ?? progress).clamp(0.0, 1.0),
+            phase: phase,
+          ),
+          size: Size(double.infinity, widget.height),
         ),
-        size: Size(double.infinity, widget.height),
       ),
     );
   }
@@ -579,7 +618,7 @@ class AppBusyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: 240, child: AppProgressBar(value: value ?? 0.5)),
+          SizedBox(width: 240, child: AppProgressBar(value: value)),
           const SizedBox(height: AppTokens.spaceLg),
           Text(label),
         ],
@@ -671,7 +710,11 @@ class AppListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = Row(
       children: [
-        AppIconBadge(icon, size: 38, color: iconColor ?? AppTokens.brandPrimary),
+        AppIconBadge(
+          icon,
+          size: 38,
+          color: iconColor ?? AppTokens.brandPrimary,
+        ),
         const SizedBox(width: AppTokens.spaceMd + 1),
         Expanded(
           child: Column(
@@ -858,9 +901,9 @@ class AppTextField extends StatefulWidget {
     this.suffixIcon,
     this.labelOutside = false,
   }) : assert(
-          controller == null || initialValue == null,
-          'controller 与 initialValue 不能同时提供',
-        );
+         controller == null || initialValue == null,
+         'controller 与 initialValue 不能同时提供',
+       );
 
   final String label;
   final TextEditingController? controller;
@@ -899,7 +942,9 @@ class _AppTextFieldState extends State<AppTextField> {
   TextEditingController? get _controller {
     if (widget.controller != null) return widget.controller;
     if (widget.initialValue == null) return null;
-    return _ownedController ??= TextEditingController(text: widget.initialValue);
+    return _ownedController ??= TextEditingController(
+      text: widget.initialValue,
+    );
   }
 
   @override
@@ -1106,8 +1151,8 @@ class AppChoiceChip extends StatelessWidget {
     final textColor = !enabled
         ? AppTokens.ink4
         : selected
-            ? Colors.white
-            : AppTokens.ink2;
+        ? Colors.white
+        : AppTokens.ink2;
     return PressScale(
       scale: 0.95,
       child: ChipTheme(
@@ -1237,9 +1282,7 @@ class AppSliderField extends StatelessWidget {
           children: [
             Expanded(
               child: SliderTheme(
-                data: Theme.of(
-                  context,
-                ).sliderTheme.copyWith(trackShape: const _FullWidthTrackShape()),
+                data: _appSliderTheme(context),
                 child: Slider(
                   value: value,
                   min: min,
@@ -1269,8 +1312,52 @@ class AppSliderField extends StatelessWidget {
   }
 }
 
+/// 紧凑横向滑条（标注属性条等「标签 + 滑条 + 值」行）。
+///
+/// 与 [AppSliderField] 共用主题色和全宽轨道，只省去上方标签与右侧数值，
+/// 避免各页直接写裸 Slider 导致轨道内缩、样式漂移。
+class AppInlineSlider extends StatelessWidget {
+  const AppInlineSlider({
+    super.key,
+    required this.value,
+    required this.min,
+    required this.max,
+    this.divisions,
+    this.label,
+    this.onChanged,
+    this.onChangeStart,
+    this.onChangeEnd,
+  });
+
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final String? label;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeStart;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliderTheme(
+      data: _appSliderTheme(context),
+      child: Slider(
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        label: label,
+        onChanged: onChanged,
+        onChangeStart: onChangeStart,
+        onChangeEnd: onChangeEnd,
+      ),
+    );
+  }
+}
+
 /// 轨道全宽形状：去掉 Material 默认轨道的左右内缩，
-/// 使轨道两端与文本边缘对齐（AppSliderField 专用）。
+/// 使轨道两端与文本边缘对齐（AppSliderField / AppInlineSlider 共用）。
 class _FullWidthTrackShape extends RoundedRectSliderTrackShape {
   const _FullWidthTrackShape();
 
@@ -1291,6 +1378,108 @@ class _FullWidthTrackShape extends RoundedRectSliderTrackShape {
     );
   }
 }
+
+/// 带细描边的全宽轨道（设计稿 .slider 的 inset 1px 边框）。
+/// 浅色网格底上勾出轨道轮廓，避免 inactive 轨道色与背景糊在一起。
+class _OutlinedFullWidthTrackShape extends _FullWidthTrackShape {
+  const _OutlinedFullWidthTrackShape();
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+    required TextDirection textDirection,
+  }) {
+    super.paint(
+      context,
+      offset,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      enableAnimation: enableAnimation,
+      thumbCenter: thumbCenter,
+      secondaryOffset: secondaryOffset,
+      isDiscrete: isDiscrete,
+      isEnabled: isEnabled,
+      additionalActiveTrackHeight: additionalActiveTrackHeight,
+      textDirection: textDirection,
+    );
+    final rect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    ).deflate(0.5);
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
+      Paint()
+        ..color = const Color(0x1F1E3C48)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+}
+
+/// 青色外环 thumb（设计稿 .slider::after 的 2px 青环 + 白色圆点）。
+class _RingThumbShape extends RoundSliderThumbShape {
+  const _RingThumbShape()
+    : super(enabledThumbRadius: 8.5, elevation: 0, pressedElevation: 0);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(21, 21);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    context.canvas.drawCircle(
+      center,
+      10.5,
+      Paint()..color = const Color(0x732B8794),
+    );
+    super.paint(
+      context,
+      center,
+      activationAnimation: activationAnimation,
+      enableAnimation: enableAnimation,
+      isDiscrete: isDiscrete,
+      labelPainter: labelPainter,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      textDirection: textDirection,
+      value: value,
+      textScaleFactor: textScaleFactor,
+      sizeWithOverflow: sizeWithOverflow,
+    );
+  }
+}
+
+/// 全局滑条主题：全宽轨道 + 1px 描边 + 青环 thumb（设计稿 .slider）。
+/// AppSliderField / AppInlineSlider 共用，保证批量/导出/标注等所有页滑条外观一致。
+SliderThemeData _appSliderTheme(BuildContext context) =>
+    Theme.of(context).sliderTheme.copyWith(
+      trackShape: const _OutlinedFullWidthTrackShape(),
+      thumbShape: const _RingThumbShape(),
+    );
 
 /// 统一分段选择器（设计稿 .seg / .shot-panel .seg）。
 ///
@@ -1432,8 +1621,36 @@ class AppPickEmpty extends StatefulWidget {
   State<AppPickEmpty> createState() => _AppPickEmptyState();
 }
 
-class _AppPickEmptyState extends State<AppPickEmpty> {
+class _AppPickEmptyState extends State<AppPickEmpty>
+    with SingleTickerProviderStateMixin {
   bool _hover = false;
+
+  /// 加号浮动（设计稿 .pick-empty .plus 的 floaty 3.6s：上下 4px）。
+  final ValueNotifier<double> _seconds = ValueNotifier(0);
+  Ticker? _ticker;
+  bool _animated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
+      _animated = true;
+      _ticker = createTicker((elapsed) {
+        _seconds.value = elapsed.inMicroseconds / 1000000;
+      })..start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _seconds.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1460,7 +1677,9 @@ class _AppPickEmptyState extends State<AppPickEmpty> {
                     // CustomPaint 默认缩到内容尺寸，Center 撑满可用空间
                     // 让虚线铺满整个框，内容保持居中
                     painter: _DashedRectPainter(
-                      color: _hover ? AppTokens.brandCyan : AppTokens.lineStrong,
+                      color: _hover
+                          ? AppTokens.brandCyan
+                          : AppTokens.lineStrong,
                     ),
                     child: Center(child: _content),
                   )
@@ -1475,28 +1694,7 @@ class _AppPickEmptyState extends State<AppPickEmpty> {
   Widget get _content => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppTokens.tintCyan, AppTokens.tintAmber],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: const Border(
-            top: BorderSide(color: Color(0x47FFFFFF)),
-          ),
-        ),
-        child: const Center(
-          child: LineDraw(
-            LineIcon.plus,
-            size: 30,
-            color: AppTokens.brandPrimary,
-          ),
-        ),
-      ),
+      _FloatingPlus(seconds: _seconds, animated: _animated),
       const SizedBox(height: 9),
       Flexible(
         child: Text(
@@ -1514,6 +1712,46 @@ class _AppPickEmptyState extends State<AppPickEmpty> {
       ),
     ],
   );
+}
+
+/// 选图加号：floaty 3.6s 上下浮动（设计稿 .pick-empty .plus）。
+class _FloatingPlus extends StatelessWidget {
+  const _FloatingPlus({required this.seconds, required this.animated});
+
+  final ValueNotifier<double> seconds;
+  final bool animated;
+
+  static const _plus = DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppTokens.tintCyan, AppTokens.tintAmber],
+      ),
+      borderRadius: BorderRadius.all(Radius.circular(18)),
+      border: Border(top: BorderSide(color: Color(0x47FFFFFF))),
+    ),
+    child: SizedBox(
+      width: 58,
+      height: 58,
+      child: Center(
+        child: LineDraw(LineIcon.plus, size: 30, color: AppTokens.brandPrimary),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animated) return _plus;
+    return ValueListenableBuilder<double>(
+      valueListenable: seconds,
+      builder: (context, t, _) {
+        // floaty keyframes：0%/100% → 0，50% → -4px，ease-in-out 用余弦近似。
+        final dy = -2 * (1 - math.cos((t / 3.6) * math.pi * 2));
+        return Transform.translate(offset: Offset(0, dy), child: _plus);
+      },
+    );
+  }
 }
 
 /// 虚线描边矩形（设计稿 .pick-empty 的 1.5px dashed 边框，圆角 18）。
@@ -1576,7 +1814,9 @@ class AppOutlineButton extends StatelessWidget {
         color: enabled ? AppTokens.surface1 : AppTokens.surface2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-          side: BorderSide(color: enabled ? AppTokens.lineStrong : AppTokens.line),
+          side: BorderSide(
+            color: enabled ? AppTokens.lineStrong : AppTokens.line,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1619,10 +1859,7 @@ class AppFooterBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: reselect == null
-            ? GradientButton(
-                onPressed: onExport,
-                child: const Text('导出'),
-              )
+            ? GradientButton(onPressed: onExport, child: const Text('导出'))
             : Row(
                 children: [
                   // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
@@ -1699,7 +1936,11 @@ Future<bool> showAppConfirmDialog(
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, height: 1.6, color: AppTokens.ink3),
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.6,
+              color: AppTokens.ink3,
+            ),
           ),
           const SizedBox(height: 18),
           Row(

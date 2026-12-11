@@ -25,22 +25,24 @@ class ResizePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(editorControllerProvider(EditorFeature.resize));
-    void onPick() =>
-        ref
-            .read(editorControllerProvider(EditorFeature.resize).notifier)
-            .pickAndLoad();
+    void onPick() => ref
+        .read(editorControllerProvider(EditorFeature.resize).notifier)
+        .pickAndLoad();
     return Scaffold(
       appBar: AppBar(
         title: const Text('尺寸与比例'),
         leading: const AppBackButton(),
       ),
-      body: switch (state.stage) {
-        EditorStage.empty => _EmptyView(onPick: onPick),
-        EditorStage.detecting ||
-        EditorStage.decoding => _BusyView(state: state),
-        EditorStage.editable => _ResizeEditor(state: state),
-        _ => _FailureView(state: state, onPick: onPick),
-      },
+      body: AppScreen(
+        padding: EdgeInsets.zero,
+        child: switch (state.stage) {
+          EditorStage.empty => _EmptyView(onPick: onPick),
+          EditorStage.detecting ||
+          EditorStage.decoding => _BusyView(state: state),
+          EditorStage.editable => _ResizeEditor(state: state),
+          _ => _FailureView(state: state, onPick: onPick),
+        },
+      ),
     );
   }
 }
@@ -311,6 +313,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
     ];
 
     return AppPanel(
+      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,9 +354,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                 ),
               ),
               const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppTokens.spaceSm,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
                 child: Text(
                   '×',
                   style: TextStyle(fontSize: 13, color: AppTokens.ink4),
@@ -514,10 +515,7 @@ class _EmptyView extends StatelessWidget {
             alignment: Alignment.center,
             // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
             // 中央加号 + 引导文案
-            child: AppPickEmpty(
-              message: '选择一张图片调整尺寸',
-              onTap: onPick,
-            ),
+            child: AppPickEmpty(message: '选择一张图片调整尺寸', onTap: onPick),
           ),
         ),
         const PickBlockTap(child: _DisabledPanel()),
@@ -534,6 +532,7 @@ class _DisabledPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppPanel(
+      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,7 +586,11 @@ class _DisabledPanel extends StatelessWidget {
               ),
               IconButton(
                 onPressed: () {},
-                icon: const LineDraw(LineIcon.reset, size: 22, color: AppTokens.ink2),
+                icon: const LineDraw(
+                  LineIcon.reset,
+                  size: 22,
+                  color: AppTokens.ink2,
+                ),
               ),
             ],
           ),
