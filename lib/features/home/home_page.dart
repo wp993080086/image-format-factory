@@ -123,17 +123,18 @@ class _FeatureGrid extends StatelessWidget {
       mainAxisExtent: 76,
       childAspectRatio: 1,
       children: [
-        for (final entry in _entries)
+        for (var i = 0; i < _entries.length; i++)
           _FeatureCard(
-            number: entry.number,
-            icon: entry.icon,
-            title: entry.title,
-            tag: entry.tag,
-            colors: entry.colors,
+            index: i,
+            number: _entries[i].number,
+            icon: _entries[i].icon,
+            title: _entries[i].title,
+            tag: _entries[i].tag,
+            colors: _entries[i].colors,
             onTap: () => context.push(
-              entry.query == null
-                  ? entry.route
-                  : '${entry.route}?entry=${entry.query}',
+              _entries[i].query == null
+                  ? _entries[i].route
+                  : '${_entries[i].route}?entry=${_entries[i].query}',
             ),
           ),
       ],
@@ -143,6 +144,7 @@ class _FeatureGrid extends StatelessWidget {
 
 class _FeatureCard extends StatefulWidget {
   const _FeatureCard({
+    required this.index,
     required this.number,
     required this.icon,
     required this.title,
@@ -151,6 +153,8 @@ class _FeatureCard extends StatefulWidget {
     required this.onTap,
   });
 
+  /// 网格序号，用于入场动画错峰。
+  final int index;
   final String number;
   final LineIcon icon;
   final String title;
@@ -162,105 +166,160 @@ class _FeatureCard extends StatefulWidget {
   State<_FeatureCard> createState() => _FeatureCardState();
 }
 
-class _FeatureCardState extends State<_FeatureCard> {
+class _FeatureCardState extends State<_FeatureCard>
+    with SingleTickerProviderStateMixin {
   // 单一手势识别器：PressScale 与点击共用，避免双识别器竞争导致点击迟滞。
   bool _down = false;
 
+  /// 入场动画：从底部升起 + 淡入，按网格序号错峰。
+  late final AnimationController _enterController = AnimationController(
+    vsync: this,
+    duration: AppTokens.durationSlow,
+  );
+  late final Animation<double> _enter = CurvedAnimation(
+    parent: _enterController,
+    curve: AppTokens.ease,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // 首帧绘制后再启动：app 冷启动时原生闪屏 + 引擎首帧要几百毫秒，
+    // 若在 initState 就计时，等页面可见时动画早已跑完，看不到升起过程。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startEntrance());
+  }
+
+  void _startEntrance() {
+    if (!mounted) return;
+    if (WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
+      // 减弱动效：直接显示终态。
+      _enterController.value = 1;
+      return;
+    }
+    // 首帧后留 1 帧缓冲，再按卡片序号错峰升起（自左上到右下）。
+    Future<void>.delayed(Duration(milliseconds: 60 + 60 * widget.index), () {
+      if (mounted) _enterController.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _enterController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedScale(
-      scale: _down ? 0.96 : 1,
-      duration: AppTokens.durationFast,
-      curve: AppTokens.ease,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          onTapDown: (_) => setState(() => _down = true),
-          onTapUp: (_) => setState(() => _down = false),
-          onTapCancel: () => setState(() => _down = false),
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFDFEFE), Color(0xFFF2F6F8)],
+    return AnimatedBuilder(
+      animation: _enter,
+      builder: (context, child) => Opacity(
+        opacity: _enter.value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - _enter.value) * 24),
+          child: child,
+        ),
+      ),
+      child: AnimatedScale(
+        scale: _down ? 0.96 : 1,
+        duration: AppTokens.durationFast,
+        curve: AppTokens.ease,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            onTapDown: (_) => setState(() => _down = true),
+            onTapUp: (_) => setState(() => _down = false),
+            onTapCancel: () => setState(() => _down = false),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFDFEFE), Color(0xFFF2F6F8)],
+                ),
+                borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                border: Border.all(color: AppTokens.line),
+                boxShadow: AppTokens.shadows,
               ),
-              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-              border: Border.all(color: AppTokens.line),
-              boxShadow: AppTokens.shadows,
-            ),
-            padding: EdgeInsets.zero,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 15,
-                    ),
-                    child: Row(
-                      children: [
-                        _FeatureIcon(icon: widget.icon, colors: widget.colors),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                widget.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.25,
-                                  fontWeight: FontWeight(650),
-                                  color: AppTokens.ink1,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                widget.tag,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: AppTokens.monoFontFamily,
-                                  fontFamilyFallback:
-                                      AppTokens.monoFontFallback,
-                                  fontSize: 9,
-                                  height: 1.15,
-                                  fontWeight: FontWeight(700),
-                                  letterSpacing: 1.6,
-                                  color: AppTokens.brandCyan,
-                                ),
-                              ),
-                            ],
+              padding: EdgeInsets.zero,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 15,
+                      ),
+                      child: Row(
+                        children: [
+                          _FeatureIcon(
+                            icon: widget.icon,
+                            colors: widget.colors,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.25,
+                                    fontWeight: FontWeight(650),
+                                    color: AppTokens.ink1,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  widget.tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: AppTokens.monoFontFamily,
+                                    fontFamilyFallback:
+                                        AppTokens.monoFontFallback,
+                                    fontSize: 9,
+                                    height: 1.15,
+                                    fontWeight: FontWeight(700),
+                                    letterSpacing: 1.6,
+                                    color: AppTokens.brandCyan,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                // 设计稿 .fno：相对卡片顶/右定位的右上角角标，不与标题齐平。
-                Positioned(
-                  top: 8,
-                  right: 10,
-                  child: Text(
-                    widget.number,
-                    style: const TextStyle(
-                      fontFamily: AppTokens.monoFontFamily,
-                      fontFamilyFallback: AppTokens.monoFontFallback,
-                      fontSize: 9,
-                      fontWeight: FontWeight(700),
-                      letterSpacing: 0.5,
-                      color: AppTokens.ink4,
+                  // 设计稿 .fno：相对卡片顶/右定位的右上角角标，不与标题齐平。
+                  Positioned(
+                    top: 8,
+                    right: 10,
+                    child: Text(
+                      widget.number,
+                      style: const TextStyle(
+                        fontFamily: AppTokens.monoFontFamily,
+                        fontFamilyFallback: AppTokens.monoFontFallback,
+                        fontSize: 9,
+                        fontWeight: FontWeight(700),
+                        letterSpacing: 0.5,
+                        color: AppTokens.ink4,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
