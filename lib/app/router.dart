@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'theme.dart';
+import '../core/log/app_logger.dart';
 import '../features/about/about_page.dart';
 import '../features/about/logs_page.dart';
 import '../features/annotate/annotate_page.dart';
@@ -38,8 +39,10 @@ abstract final class AppRoutes {
 
 /// 显式指定转场时长（MaterialPage 默认的 300ms 由 Route 内部决定，主题改不到），
 /// 并复用 [AppPageTransitions] 的动画树，保证与各平台的 PageTransitionsTheme 一致。
-Page<void> _page(LocalKey key, Widget child) => CustomTransitionPage<void>(
+Page<void> _page(LocalKey key, String name, Widget child) =>
+    CustomTransitionPage<void>(
       key: key,
+      name: name,
       child: child,
       transitionDuration: AppPageTransitions.duration,
       reverseTransitionDuration: AppPageTransitions.reverseDuration,
@@ -50,20 +53,24 @@ Page<void> _page(LocalKey key, Widget child) => CustomTransitionPage<void>(
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.home,
-    // bot_toast 需要路由观察者感知页面切换（居中轻提示）
-    observers: [BotToastNavigatorObserver()],
+    // bot_toast 需要路由观察者感知页面切换（居中轻提示）；
+    // 日志观察者记录页面进入，供诊断日志按「页面」归类
+    observers: [BotToastNavigatorObserver(), _NavLogObserver()],
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        pageBuilder: (context, state) => _page(state.pageKey, const HomePage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const HomePage()),
       ),
       GoRoute(
         path: AppRoutes.crop,
-        pageBuilder: (context, state) => _page(state.pageKey, const CropPage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const CropPage()),
       ),
       GoRoute(
         path: AppRoutes.resize,
-        pageBuilder: (context, state) => _page(state.pageKey, const ResizePage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const ResizePage()),
       ),
       GoRoute(
         path: AppRoutes.exportPanel,
@@ -79,27 +86,59 @@ final routerProvider = Provider<GoRouter>((ref) {
           final title = from != null
               ? '导出'
               : state.uri.queryParameters['entry'] == 'compress'
-                  ? '图片压缩'
-                  : '格式转换';
-          return _page(state.pageKey, ExportPage(source: from, title: title));
+              ? '图片压缩'
+              : '格式转换';
+          return _page(
+            state.pageKey,
+            state.matchedLocation,
+            ExportPage(source: from, title: title),
+          );
         },
       ),
       GoRoute(
         path: AppRoutes.annotate,
-        pageBuilder: (context, state) => _page(state.pageKey, const AnnotatePage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const AnnotatePage()),
       ),
       GoRoute(
         path: AppRoutes.pipeline,
-        pageBuilder: (context, state) => _page(state.pageKey, const BatchPage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const BatchPage()),
       ),
       GoRoute(
         path: AppRoutes.about,
-        pageBuilder: (context, state) => _page(state.pageKey, const AboutPage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const AboutPage()),
       ),
       GoRoute(
         path: AppRoutes.logs,
-        pageBuilder: (context, state) => _page(state.pageKey, const LogsPage()),
+        pageBuilder: (context, state) =>
+            _page(state.pageKey, state.matchedLocation, const LogsPage()),
       ),
     ],
   );
 });
+
+/// 页面进入日志观察者：把路由切换记入诊断日志，按「页面」归类。
+class _NavLogObserver extends NavigatorObserver {
+  static const _tag = 'nav';
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final path = route.settings.name;
+    if (path == null || path.isEmpty) return;
+    AppLogger.info('进入页面 ${_pageName(path)}', name: _tag);
+  }
+
+  static String _pageName(String path) => switch (path) {
+    AppRoutes.home => '首页',
+    AppRoutes.crop => '裁剪',
+    AppRoutes.resize => '尺寸与比例',
+    AppRoutes.exportPanel => '导出',
+    AppRoutes.annotate => '标注与打码',
+    AppRoutes.pipeline => '批量流水线',
+    AppRoutes.about => '关于',
+    AppRoutes.logs => '诊断日志',
+    _ => path,
+  };
+}

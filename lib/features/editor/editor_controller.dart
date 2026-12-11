@@ -166,6 +166,14 @@ class EditorController extends Notifier<EditorState> {
       clearBlur: true,
       clearFailure: true,
     );
+    AppLogger.info(
+      '导入成功',
+      name: _tag,
+      data: {
+        '格式': format.name,
+        '尺寸': '${decoded.sourceSize.width}x${decoded.sourceSize.height}',
+      },
+    );
   }
 
   /// 重新选择（错误卡片出口）。
@@ -498,6 +506,7 @@ class EditorController extends Notifier<EditorState> {
         stage: EditorStage.done,
         exportedPath: result.savedPath,
       );
+      AppLogger.info('导出成功', name: _tag, data: {'格式': format.name});
     } catch (e, st) {
       // 按异常类型归到 PRD 九.2 的细分错误码（磁盘满 / 只读 / 被占用 / 路径非法）。
       // 归类不出来的才落到 E-EXPORT-006，那句话才真的成立。

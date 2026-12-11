@@ -155,6 +155,7 @@ class BatchController extends Notifier<BatchState> {
     final token = BatchCancelToken();
     _cancelToken = token;
     state = state.copyWith(stage: BatchStage.running, results: const []);
+    AppLogger.info('批量任务开始', name: 'batch', data: {'张数': state.items.length});
 
     final pipeline = BatchPipeline(
       encodeService: ref.read(encodeServiceProvider),
@@ -183,6 +184,11 @@ class BatchController extends Notifier<BatchState> {
     );
     _cancelToken = null;
     state = state.copyWith(stage: BatchStage.done, results: results);
+    AppLogger.info(
+      '批量任务完成',
+      name: 'batch',
+      data: {'成功': state.successCount, '失败': state.failCount},
+    );
   }
 
   /// 协作式取消。
