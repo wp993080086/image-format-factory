@@ -8,19 +8,22 @@
 
 Windows（首发基线）→ Android → HarmonyOS Next（M4）→ 微信小程序（独立代码库，V3+）
 
-以 PRD 第十五章里程碑为准：当前 M3 只做 Windows + Android 双端；鸿蒙顺延 M4。
+以 PRD 第十五章里程碑为准：M1 Windows、M2 Android、M3 批量与编辑增强（Windows + Android）已落地；M4 鸿蒙**代码完成、待真机验收**（`ohos/` 工程 + 原生保存面板通道 + 纯 Dart 能力全开，详见 `docs/M4-执行手册.md`）。
 注意 PRD 头部「鸿蒙优先于 Android / MVP 三端同步」是 v0.1 遗留声明，以 v0.5 修订记录与第十五章为准。
 
 ## 版本策略
 
 - 开发基线：官方 Flutter 3.44.9（本机已装）
 - 代码 API 面控制在 **3.41 兼容范围**内
-- 鸿蒙构建使用 Flutter-OH 适配版 SDK（CPF-Flutter / OpenHarmony SIG 维护），
-  届时在 3.44.9+ohos（canary，同 3.44 基线）与 3.41.10-ohos（稳定线）之间验证取舍；
-  接入前需验证 `Platform.operatingSystem` 在 OH 上的取值（见 `lib/core/platform/app_platform_impl_native.dart`）
+- 鸿蒙构建锁定 Flutter-OH **`3.44.9+ohos-1.0.0`**（CPF-Flutter / OpenHarmony SIG 维护，Dart 3.12.2），
+  需要 HarmonyOS SDK 26.0.0（API 26）与配套 hvigor / ohpm（DevEco Studio 26.0.0）；
+  本机 DevEco 6.0.0 的兼容做法见 `docs/M4-执行手册.md` §0.1
+- 双 SDK 兼容：`lib/` 必须同时通过官方 Flutter 与 Flutter-OH 编译，不直接引用 `TargetPlatform.ohos`
+- 依赖约束：`flutter_riverpod >=3.4.3 <3.5.0`、`go_router >=17.5.0 <18.0.0`
+  （新版本引入的 `material_ui` 未覆盖 `TargetPlatform.ohos`）；`file_selector` / `path_provider` 的 ohos 适配版 vendored 在 `third_party/ohos_plugins/`
 - 架构铁律：图像编解码、重采样、压缩全部走纯 Dart 库（`image` 包），
-  平台插件只保留文件选择/保存等薄层（PRD 七.2）；
-  已知例外：SVG 光栅化、HEIF 解码、WebP 编码、AVIF 编解码
+  平台插件只保留文件选择/保存等薄层（PRD 七.2）；鸿蒙导出走 `ohos/` 内原生保存面板（`DocumentViewPicker.save`）
+- 已知例外：SVG 光栅化、HEIF 解码、WebP 编码、AVIF 编解码（鸿蒙端均保持关闭）
 
 ## 目录结构
 
@@ -40,6 +43,9 @@ lib/
 │   ├── file/             # 导入导出服务（file_selector 薄层 + 平台条件导入）
 │   └── image/            # 原生编解码适配（AVIF / HEIF / WebP，各有 native/ffi 分层）
 └── main.dart
+
+ohos/                     # HarmonyOS 工程（EntryAbility、保存面板通道 OhosSaveChannel 等 ArkTS 薄层）
+third_party/ohos_plugins/ # file_selector_ohos / path_provider_ohos 的 vendored 适配（来源与改动见其 README）
 ```
 
 详细规则见 `.agents/rules/04-目录结构.md`。
@@ -65,6 +71,18 @@ http_proxy= https_proxy= HTTP_PROXY= HTTPS_PROXY= \
 
 产物为 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，复制到 `dist/android/` 并更新 `SHA256SUMS.txt`。
 必须带 `--split-per-abi`：不带时产出的 `app-release.apk` 会混入旧 ABI 残留的 JNI 库，不能当纯 arm64 包使用。
+
+鸿蒙（Flutter-OH，PowerShell 会话；环境要求 DevEco Studio 26.0.1+，详见 `docs/M4-执行手册.md` §0.1）：
+
+```powershell
+$TOOL_HOME='D:\DevEco Studio'; $env:TOOL_HOME=$TOOL_HOME
+$env:DEVECO_SDK_HOME="$TOOL_HOME\sdk"; $env:JAVA_HOME="$TOOL_HOME\jbr"
+$env:PATH="$env:JAVA_HOME\bin;$TOOL_HOME\tools\ohpm\bin;$TOOL_HOME\tools\hvigor\bin;$TOOL_HOME\tools\node;$TOOL_HOME\sdk\default\openharmony\toolchains;D:\flutter_ohos\bin;$env:PATH"
+flutter build hap --debug --target-platform ohos-x64     # 模拟器
+flutter build hap --debug --target-platform ohos-arm64   # 真机
+```
+
+产物为 `ohos/entry/build/default/outputs/default/entry-default-unsigned.hap`（无签名配置时构建以「配置调试签名」提示结束，exit 1 属正常）；真机安装需在 DevEco Studio 配置自动签名。
 
 ## 标注与打码（当前交互）
 
