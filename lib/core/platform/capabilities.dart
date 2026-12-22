@@ -35,9 +35,9 @@ class PlatformCapabilities {
 
   /// 动图重编码（GIF/APNG 重新导出，高阶可选功能）。
   ///
-  /// Windows / Android 为 true：GIF 逐帧重编码已接入导出面板与批量配置
+  /// Windows / Android / 鸿蒙为 true：GIF 逐帧重编码已接入导出面板与批量配置
   /// （保留帧序、延时、循环；仅 GIF 生效，APNG 仍只取首帧）。
-  /// 其余端为 false，避免重演「能力位说有、代码没有」。
+  /// 小程序为 false，避免重演「能力位说有、代码没有」。
   final bool animatedReencode;
 
   /// 像素上限（PRD 九.3 表）：超过则拒绝，不做降级。
@@ -110,14 +110,20 @@ class PlatformCapabilities {
     ),
     AppTarget.harmony => PlatformCapabilities(
       target: target,
-      importFormats: _mainstreamImport,
-      exportFormats: {..._mainstreamExport, ImageFormat.ico},
+      // 纯 Dart 能力全开（M4）：TIFF 导入、TIFF / GIF 导出与动图重编码
+      // 均走 image 包纯 Dart 实现；HEIC / AVIF 解码与 WebP 编码需系统原生能力，保持关闭。
+      importFormats: {..._mainstreamImport, ImageFormat.tiff},
+      exportFormats: {
+        ..._mainstreamExport,
+        ImageFormat.ico,
+        ImageFormat.tiff,
+        ImageFormat.gif,
+      },
       dragDropImport: false,
       albumPickImport: false,
-      // 未落地：鸿蒙无 SAF 等价物，ADR-007 定的 share_plus 通道尚未接入（M3）。
-      // 能力位如实写 false——不能重蹈 SVG 那次「三端标 ✅ 实际没有」的覆辙。
+      // H5 原生保存面板代码已接入（OhosSaveChannel.ets），真机验证通过后置 true。
       systemSavePanel: false,
-      animatedReencode: false,
+      animatedReencode: true,
       maxPixels: 32 * 1000 * 1000,
     ),
     AppTarget.wechatMini => PlatformCapabilities(

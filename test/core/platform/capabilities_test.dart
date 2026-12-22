@@ -54,17 +54,16 @@ void main() {
       }
     });
 
-    test('v0.5：TIFF 在 Windows/Android 导入，TGA/PPM 全端关闭', () {
-      // TIFF 随 v0.5 优先级调整拉回（附录 #8 结论作废），仅双端先行
+    test('v0.5：TIFF 在 Windows/Android/鸿蒙导入，TGA/PPM 全端关闭', () {
+      // TIFF 随 v0.5 优先级调整拉回（附录 #8 结论作废）；鸿蒙走 image 包纯 Dart 解码
       expect(windows.canImport(ImageFormat.tiff), isTrue);
       expect(android.canImport(ImageFormat.tiff), isTrue);
-      for (final caps in [harmony, mini]) {
-        expect(
-          caps.canImport(ImageFormat.tiff),
-          isFalse,
-          reason: '${caps.target}',
-        );
-      }
+      expect(harmony.canImport(ImageFormat.tiff), isTrue);
+      expect(
+        mini.canImport(ImageFormat.tiff),
+        isFalse,
+        reason: '${mini.target}',
+      );
       // TGA / PPM 仍留需求池，全端关闭
       for (final caps in [windows, android, harmony, mini]) {
         expect(
@@ -94,9 +93,10 @@ void main() {
         expect(exts.contains('ppm'), isFalse);
         // APNG 与 PNG 共用扩展名，故扩展名数量少于格式数量
         expect(exts, containsAll(['jpg', 'png', 'bmp', 'webp', 'gif', 'ico']));
-        // v0.5：tif 只在 Windows/Android 的导入并集里
+        // v0.5：tif 在 Windows/Android/鸿蒙的导入并集里
         if (caps.target == AppTarget.windows ||
-            caps.target == AppTarget.android) {
+            caps.target == AppTarget.android ||
+            caps.target == AppTarget.harmony) {
           expect(exts, contains('tif'));
         } else {
           expect(exts, isNot(contains('tif')));
@@ -126,16 +126,16 @@ void main() {
       expect(mini.canExport(ImageFormat.ico), isFalse);
     });
 
-    test('v0.5：TIFF/GIF 双端可导出，AVIF 仅 Windows 可导出', () {
+    test('v0.5：TIFF/GIF 在 Windows/Android/鸿蒙可导出，AVIF 仅 Windows 可导出', () {
       // TIFF：image 包纯 Dart 编码；GIF：静态/动图纯 Dart
       expect(windows.canExport(ImageFormat.tiff), isTrue);
       expect(android.canExport(ImageFormat.tiff), isTrue);
+      expect(harmony.canExport(ImageFormat.tiff), isTrue);
       expect(windows.canExport(ImageFormat.gif), isTrue);
       expect(android.canExport(ImageFormat.gif), isTrue);
-      for (final caps in [harmony, mini]) {
-        expect(caps.canExport(ImageFormat.tiff), isFalse);
-        expect(caps.canExport(ImageFormat.gif), isFalse);
-      }
+      expect(harmony.canExport(ImageFormat.gif), isTrue);
+      expect(mini.canExport(ImageFormat.tiff), isFalse);
+      expect(mini.canExport(ImageFormat.gif), isFalse);
       // AVIF：Windows 随包 avifenc CLI 可编码；Android 系统无 AVIF 编码器。
       expect(windows.canExport(ImageFormat.avif), isTrue);
       for (final caps in [android, harmony, mini]) {
@@ -169,18 +169,46 @@ void main() {
       expect(mini.systemSavePanel, isFalse);
     });
 
-    test('系统保存面板：Android 已落地 SAF，鸿蒙待 M3（ADR-007）', () {
+    test('系统保存面板：Android 已落地 SAF，鸿蒙通道已接入待真机验证', () {
       expect(android.systemSavePanel, isTrue);
-      // 鸿蒙无 SAF 等价物，share_plus 通道尚未接入，能力位如实关闭
+      // H5 原生保存面板代码已接入，真机验证通过后能力位置 true（H8）
       expect(harmony.systemSavePanel, isFalse);
     });
 
-    test('GIF 逐帧重编码仅在 Windows / Android 开放', () {
+    test('鸿蒙纯 Dart 能力全开，HEIC/AVIF/WebP 保持关闭', () {
+      for (final f in [
+        ImageFormat.jpeg,
+        ImageFormat.png,
+        ImageFormat.bmp,
+        ImageFormat.webp,
+        ImageFormat.gif,
+        ImageFormat.apng,
+        ImageFormat.ico,
+        ImageFormat.tiff,
+      ]) {
+        expect(harmony.canImport(f), isTrue, reason: '导入 ${f.name}');
+      }
+      for (final f in [
+        ImageFormat.jpeg,
+        ImageFormat.png,
+        ImageFormat.bmp,
+        ImageFormat.ico,
+        ImageFormat.tiff,
+        ImageFormat.gif,
+      ]) {
+        expect(harmony.canExport(f), isTrue, reason: '导出 ${f.name}');
+      }
+      expect(harmony.canImport(ImageFormat.heic), isFalse);
+      expect(harmony.canImport(ImageFormat.avif), isFalse);
+      expect(harmony.canExport(ImageFormat.webp), isFalse);
+      expect(harmony.canExport(ImageFormat.avif), isFalse);
+    });
+
+    test('GIF 逐帧重编码在 Windows / Android / 鸿蒙开放', () {
       expect(windows.animatedReencode, isTrue);
       expect(android.animatedReencode, isTrue);
-      for (final caps in [harmony, mini]) {
-        expect(caps.animatedReencode, isFalse);
-      }
+      expect(harmony.animatedReencode, isTrue);
+      expect(mini.animatedReencode, isFalse);
     });
   });
 
