@@ -131,6 +131,30 @@ void main() {
     });
   });
 
+  group('鸿蒙保存面板平台异常', () {
+    test('权限不足 → E-EXPORT-001', () {
+      expect(
+        mapExportError(
+          PlatformException(code: 'permission_denied'),
+          target: AppTarget.harmony,
+        ),
+        AppErrorCode.permissionDenied,
+      );
+    });
+
+    test('保存面板或写入失败 → E-EXPORT-006', () {
+      for (final code in ['save_failed', 'invalid_args']) {
+        expect(
+          mapExportError(
+            PlatformException(code: code),
+            target: AppTarget.harmony,
+          ),
+          AppErrorCode.encodeFailed,
+        );
+      }
+    });
+  });
+
   group('兜底', () {
     test('没有 OS 错误码时按「位置不可写」处理', () {
       expect(
@@ -145,7 +169,7 @@ void main() {
     test('非文件系统异常落到 E-EXPORT-006', () {
       expect(mapExportError(StateError('boom')), AppErrorCode.encodeFailed);
       expect(
-        mapExportError(UnsupportedError('鸿蒙通道未接入')),
+        mapExportError(UnsupportedError('导出通道不可用')),
         AppErrorCode.encodeFailed,
       );
     });

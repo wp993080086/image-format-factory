@@ -12,6 +12,11 @@ const MethodChannel _selectorChannel = MethodChannel(
   'plugins.flutter.io/file_selector',
 );
 
+/// 鸿蒙原生保存面板通道名（OhosSaveChannel.ets）。
+const MethodChannel _ohosChannel = MethodChannel(
+  'imageformatfactory/ohos_save',
+);
+
 /// 给方法通道挂替身；binding 在首次调用时才取，避免顶层求值。
 void _mock(
   MethodChannel channel,
@@ -102,10 +107,14 @@ void main() {
   group('导出通道分派（PRD 六.2 / ADR-007）', () {
     final safCalls = <MethodCall>[];
     final selectorCalls = <MethodCall>[];
+    final ohosCalls = <MethodCall>[];
     final bytes = Uint8List.fromList([1, 2, 3]);
 
     /// SAF 返回值可切换，用来模拟保存成功与用户取消。
     String? safResult;
+
+    /// 鸿蒙保存面板返回值可切换，用来模拟保存成功与用户取消。
+    String? ohosResult;
 
     // binding 必须在用 messenger 之前初始化；helper 延迟到首次调用时才取
     setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
@@ -113,7 +122,9 @@ void main() {
     setUp(() {
       safCalls.clear();
       selectorCalls.clear();
+      ohosCalls.clear();
       safResult = 'content://media/external/images/42';
+      ohosResult = 'file://docs/storage/Users/currentUser/Download/a.png';
       _mock(_safChannel, (call) async {
         safCalls.add(call);
         return call.method == 'saveFile' ? safResult : null;
@@ -122,11 +133,16 @@ void main() {
         selectorCalls.add(call);
         return null;
       });
+      _mock(_ohosChannel, (call) async {
+        ohosCalls.add(call);
+        return ohosResult;
+      });
     });
 
     tearDown(() {
       _mock(_safChannel, null);
       _mock(_selectorChannel, null);
+      _mock(_ohosChannel, null);
     });
 
     test('Android 走 SAF，携带文件名 / 字节 / MIME，且不碰 getSaveLocation', () async {
@@ -198,6 +214,59 @@ void main() {
       expect(args['mimeTypesFilter'], const ['text/plain']);
     });
 
+    test('鸿蒙走原生保存面板通道，携带文件名 / 字节，且不碰 getSaveLocation', () async {
+      const service = ExportService(target: AppTarget.harmony);
+
+      final result = await service.save(
+        ExportRequest(
+          suggestedName: 'photo_800x600.png',
+          bytes: bytes,
+          format: ImageFormat.png,
+        ),
+      );
+
+      expect(result?.savedPath, ohosResult);
+      expect(ohosCalls.map((c) => c.method), ['save']);
+      expect(selectorCalls, isEmpty);
+      expect(safCalls, isEmpty);
+
+      final args = ohosCalls.single.arguments as Map<Object?, Object?>;
+      expect(args['fileName'], 'photo_800x600.png');
+      expect(args['bytes'], bytes);
+    });
+
+    test('鸿蒙用户取消返回 null（不算失败）', () async {
+      ohosResult = null;
+      const service = ExportService(target: AppTarget.harmony);
+
+      final result = await service.save(
+        ExportRequest(
+          suggestedName: 'a.png',
+          bytes: bytes,
+          format: ImageFormat.png,
+        ),
+      );
+
+      expect(result, isNull);
+      expect(ohosCalls.map((c) => c.method), ['save']);
+    });
+
+    test('鸿蒙诊断日志导出同样走保存面板通道', () async {
+      const service = ExportService(target: AppTarget.harmony);
+
+      await service.saveAs(
+        suggestedName: 'imageformatfactory-log-1.txt',
+        bytes: bytes,
+        extensions: const ['txt'],
+        label: '文本文件',
+        mimeTypes: const ['text/plain'],
+      );
+
+      final args = ohosCalls.single.arguments as Map<Object?, Object?>;
+      expect(args['fileName'], 'imageformatfactory-log-1.txt');
+      expect(args['bytes'], bytes);
+    });
+
     test('桌面端不走 SAF，仍走 file_selector 的保存位置', () async {
       const service = ExportService(target: AppTarget.windows);
 
@@ -228,6 +297,15 @@ void main() {
     test('SAF 的 content:// 不直接暴露给用户', () {
       expect(
         displaySavedPath('content://media/external/images/media/42'),
+        '你选择的位置',
+      );
+    });
+
+    test('鸿蒙保存面板的 file:// URI 同样不直接暴露给用户', () {
+      expect(
+        displaySavedPath(
+          'file://docs/storage/Users/currentUser/Download/a.png',
+        ),
         '你选择的位置',
       );
     });

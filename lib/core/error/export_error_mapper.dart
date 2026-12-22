@@ -15,15 +15,16 @@ import 'app_error.dart';
 AppErrorCode mapExportError(Object error, {AppTarget? target}) {
   final resolved = target ?? AppPlatform.current;
 
-  // Android SAF 的失败走平台通道，错误码由插件给出
-  // （源码见 flutter_file_dialog 的 DocumentSaver / FileDialog）。
+  // 平台通道错误码：Android SAF（flutter_file_dialog）与鸿蒙保存面板
+  // （OhosSaveChannel.ets），错误码两端各自保持稳定。
   if (error is PlatformException) {
     return switch (error.code) {
-      // SecurityException：目标目录的 URI 授权被回收
-      'security_exception' => AppErrorCode.permissionDenied,
+      // SecurityException / 鸿蒙 201、13900012：目标位置权限不足
+      'security_exception' ||
+      'permission_denied' => AppErrorCode.permissionDenied,
       // ActivityNotFoundException：设备上没有可用的 DocumentsProvider
       'activity_not_found' => AppErrorCode.pathNotWritable,
-      // save_file_failed / file_copy_failed / internal_error
+      // save_file_failed / file_copy_failed / internal_error / save_failed
       _ => AppErrorCode.encodeFailed,
     };
   }
@@ -31,6 +32,5 @@ AppErrorCode mapExportError(Object error, {AppTarget? target}) {
   final fromFileSystem = classifyFileSystemError(error, resolved);
   if (fromFileSystem != null) return fromFileSystem;
 
-  // 鸿蒙端通道未接入时抛 UnsupportedError（ADR-007，M3 落地）
   return AppErrorCode.encodeFailed;
 }

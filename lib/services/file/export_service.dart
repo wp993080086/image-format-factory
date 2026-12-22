@@ -6,6 +6,7 @@ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import '../../core/image/image_format.dart';
 import '../../core/platform/app_platform.dart';
 import 'file_io.dart';
+import 'ohos_save_channel.dart';
 
 /// 批量导出的一次性目标目录。
 ///
@@ -72,12 +73,14 @@ String buildExportFileName({
 
 /// 保存位置的展示文案（PRD 九.4）。
 ///
-/// Android 的 SAF 只回 `content://` URI，拿不到文件系统路径；把
-/// `content://media/external/images/media/42` 这种串摆给用户没有意义，
-/// 统一说「你选择的位置」。桌面端仍显示真实路径。
+/// Android 的 SAF 只回 `content://` URI，鸿蒙保存面板只回 `file://docs/...` URI，
+/// 拿不到文件系统路径；把这种内部 URI 摆给用户没有意义，统一说「你选择的位置」。
+/// 桌面端仍显示真实路径。
 String displaySavedPath(String? path, {String fallback = '你选择的位置'}) {
   if (path == null) return fallback;
-  if (path.startsWith('content://')) return fallback;
+  if (path.startsWith('content://') || path.startsWith('file://')) {
+    return fallback;
+  }
   return path;
 }
 
@@ -126,10 +129,13 @@ class ExportService {
         mimeTypes: mimeTypes,
       );
     }
-    // 鸿蒙没有 SAF 等价物，ADR-007 给的是 share_plus 通道，M3 才接。
-    // 在这里明确拦一下，别让用户看到 file_selector 那句平台内部异常。
+    // 鸿蒙走自建原生保存面板通道（DocumentViewPicker.save + fs 写入 URI）。
     if (_resolvedTarget == AppTarget.harmony) {
-      throw UnsupportedError('鸿蒙端导出通道尚未接入（ADR-007，M3 落地）');
+      final uri = await saveWithOhosPanel(
+        fileName: suggestedName,
+        bytes: bytes,
+      );
+      return uri == null ? null : ExportResult(savedPath: uri);
     }
     return _saveWithSaveDialog(
       suggestedName: suggestedName,
