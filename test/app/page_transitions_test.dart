@@ -15,6 +15,19 @@ void main() {
     TargetPlatform.macOS,
   ];
 
+  test('Flutter-OH 的 ohos 平台同样使用整屏推入', () {
+    final ohos = TargetPlatform.values.where((p) => p.name == 'ohos');
+    if (ohos.isEmpty) return; // 官方 Flutter SDK 无 ohos 枚举
+    final builders = AppTheme.light().pageTransitionsTheme.builders;
+    final builder = builders[ohos.first];
+    expect(builder, isNotNull, reason: 'ohos 缺少转场 builder');
+    expect(
+      builder.runtimeType,
+      builders[TargetPlatform.android]!.runtimeType,
+      reason: 'ohos 未使用与 Android 一致的整屏推入转场',
+    );
+  });
+
   test('所有目标平台统一使用整屏推入，不再用纯淡入', () {
     final builders = AppTheme.light().pageTransitionsTheme.builders;
     for (final platform in platforms) {
@@ -31,11 +44,17 @@ void main() {
     final builder =
         AppTheme.light().pageTransitionsTheme.builders[TargetPlatform.android]!;
     late BuildContext context;
-    await tester.pumpWidget(Builder(builder: (ctx) {
-      context = ctx;
-      return const SizedBox.shrink();
-    }));
-    final route = MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink());
+    await tester.pumpWidget(
+      Builder(
+        builder: (ctx) {
+          context = ctx;
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const SizedBox.shrink(),
+    );
 
     Widget buildAt(double primary, double secondary) =>
         builder.buildTransitions<void>(
@@ -75,6 +94,9 @@ void main() {
 
   test('进/出场时长为 350/300ms，明确长于默认转场', () {
     expect(AppPageTransitions.duration, const Duration(milliseconds: 350));
-    expect(AppPageTransitions.reverseDuration, const Duration(milliseconds: 300));
+    expect(
+      AppPageTransitions.reverseDuration,
+      const Duration(milliseconds: 300),
+    );
   });
 }

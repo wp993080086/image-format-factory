@@ -190,14 +190,8 @@ abstract final class AppTheme {
         bodySmall: TextStyle(fontSize: 11.5, color: AppTokens.ink3),
         labelLarge: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: _SlideFadePageTransitionsBuilder(),
-          TargetPlatform.iOS: _SlideFadePageTransitionsBuilder(),
-          TargetPlatform.windows: _SlideFadePageTransitionsBuilder(),
-          TargetPlatform.linux: _SlideFadePageTransitionsBuilder(),
-          TargetPlatform.macOS: _SlideFadePageTransitionsBuilder(),
-        },
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: AppPageTransitions.builders,
       ),
     );
   }
@@ -213,6 +207,22 @@ abstract final class AppPageTransitions {
   /// 进/出场时长由 Route 决定，go_router 侧统一取这两个值。
   static const duration = Duration(milliseconds: 350);
   static const reverseDuration = Duration(milliseconds: 300);
+
+  /// 各平台统一的页面转场配置。
+  ///
+  /// Flutter-OH 在 [TargetPlatform] 中新增了 `ohos`，但官方 Flutter SDK 没有
+  /// 该枚举值，共享代码直接写符号会在 Windows / Android 构建时报错，因此按
+  /// 枚举名运行期匹配，官方 SDK 下自然跳过。
+  static Map<TargetPlatform, PageTransitionsBuilder> get builders => {
+    TargetPlatform.android: const _SlideFadePageTransitionsBuilder(),
+    TargetPlatform.iOS: const _SlideFadePageTransitionsBuilder(),
+    TargetPlatform.windows: const _SlideFadePageTransitionsBuilder(),
+    TargetPlatform.linux: const _SlideFadePageTransitionsBuilder(),
+    TargetPlatform.macOS: const _SlideFadePageTransitionsBuilder(),
+    for (final platform in TargetPlatform.values)
+      if (platform.name == 'ohos')
+        platform: const _SlideFadePageTransitionsBuilder(),
+  };
 
   // easeInOutCubic：整屏位移需要两端减速才稳，曲线对称、返回时同样顺。
   static const _curve = Curves.easeInOutCubic;
