@@ -15,10 +15,11 @@ dependencies:
 
   cupertino_icons: ^1.0.8
 
-  # 状态管理
-  flutter_riverpod: ^3.4.3
-  # 路由
-  go_router: ^18.1.2
+  # 状态管理（上限 <3.5.0：3.5.0 依赖 Flutter 3.44 拆出的 material_ui 包，
+  # 其 TargetPlatform switch 未覆盖 Flutter-OH 的 ohos，鸿蒙 HAP 构建失败）
+  flutter_riverpod: ">=3.4.3 <3.5.0"
+  # 路由（上限 <18.0.0：18.x 迁移到 material_ui / cupertino_ui，原因同上）
+  go_router: ">=17.5.0 <18.0.0"
   # 图像编解码 / 重采样 / 压缩（纯 Dart，鸿蒙适配面最小化，见 PRD 七.2 架构铁律）
   image: ^4.12.0
   # 文件选择（官方多端插件：Windows / Android）
@@ -35,6 +36,17 @@ dependencies:
   # Windows WebP 编码走 FFI 调 libwebp，需要内存分配辅助（calloc/malloc）
   ffi: ^2.2.0
   bot_toast: ^4.1.3
+
+dependency_overrides:
+  # 鸿蒙插件适配（来源：CPF-Flutter/flutter_packages
+  # br_file_selector-v1.1.0_ohos @05111855 / br_path_provider-v2.1.5_ohos @d4e49daa，
+  # 精简后 vendored 到 third_party/ohos_plugins，原因见其 README）。
+  # file_selector 1.1.0 满足现有约束；path_provider 2.1.5 低于 ^2.1.6 故必须 override。
+  # 仅在鸿蒙构建时启用 ohos 联邦实现，Windows / Android 仍走各自平台包。
+  file_selector:
+    path: third_party/ohos_plugins/file_selector
+  path_provider:
+    path: third_party/ohos_plugins/path_provider
 
 dev_dependencies:
   flutter_test:
