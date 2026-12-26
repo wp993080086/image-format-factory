@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'app_tokens.dart';
 import 'line_icon.dart';
+import 'responsive.dart';
 
 /// 页顶返回按钮：「<」形 chevron（设计规范），替代默认的箭头 BackButton。
 class AppBackButton extends StatelessWidget {
@@ -311,6 +312,39 @@ class AppCard extends StatelessWidget {
   }
 }
 
+/// 参数提示条：浅色卡片 + 信息图标，用于告知导出限制（透明通道丢失、
+/// HDR Vivid 不保留等）。文字自动换行，不改变页面其余布局。
+class AppHintBar extends StatelessWidget {
+  const AppHintBar({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      tinted: true,
+      padding: const EdgeInsets.all(AppTokens.spaceMd),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline,
+            size: 18,
+            color: AppTokens.brandPrimary,
+          ),
+          const SizedBox(width: AppTokens.spaceSm),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: AppTokens.brandDeep),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 分组标题：小号、大字距、三级文本色。
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.bottom = AppTokens.spaceSm});
@@ -459,27 +493,34 @@ class AppPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppTokens.surface1,
-        border: Border(top: BorderSide(color: AppTokens.line)),
-      ),
-      child: Stack(
-        children: [
-          if (grid)
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: AppScreenGrid(),
-                ),
-              ),
+    return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: appContentMaxWidth(appBreakpointOf(context)),
             ),
-          SafeArea(
-            top: false,
-            child: Padding(padding: padding, child: child),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: AppTokens.surface1,
+            border: Border(top: BorderSide(color: AppTokens.line)),
           ),
-        ],
+          child: Stack(
+            children: [
+              if (grid)
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: AppScreenGrid(),
+                    ),
+                  ),
+                ),
+              SafeArea(
+                top: false,
+                child: Padding(padding: padding, child: child),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1513,7 +1554,9 @@ class AppSegmented<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: bordered ? AppTokens.surface1 : AppTokens.surface3,
         borderRadius: BorderRadius.circular(bordered ? 11 : 12),
-        border: bordered ? Border.all(color: AppTokens.lineStrong) : null,
+        border: Border.all(
+          color: bordered ? AppTokens.lineStrong : AppTokens.line,
+        ),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1858,28 +1901,35 @@ class AppFooterBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       child: SafeArea(
         top: false,
-        child: reselect == null
-            ? GradientButton(onPressed: onExport, child: const Text('导出'))
-            : Row(
-                children: [
-                  // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
-                  Expanded(
-                    flex: 32,
-                    child: AppOutlineButton(
-                      onPressed: reselect,
-                      child: const Text('重选'),
-                    ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: appContentMaxWidth(appBreakpointOf(context)),
+            ),
+            child: reselect == null
+                ? GradientButton(onPressed: onExport, child: const Text('导出'))
+                : Row(
+                    children: [
+                      // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
+                      Expanded(
+                        flex: 32,
+                        child: AppOutlineButton(
+                          onPressed: reselect,
+                          child: const Text('重选'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 68,
+                        child: GradientButton(
+                          onPressed: onExport,
+                          child: const Text('导出'),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 68,
-                    child: GradientButton(
-                      onPressed: onExport,
-                      child: const Text('导出'),
-                    ),
-                  ),
-                ],
-              ),
+          ),
+        ),
       ),
     );
   }
