@@ -8,7 +8,7 @@
 
 Windows（首发基线）→ Android → HarmonyOS Next（M4）→ 微信小程序（独立代码库，V3+）
 
-以 PRD 第十五章里程碑为准：M1 Windows、M2 Android、M3 批量与编辑增强（Windows + Android）已落地；M4 鸿蒙**代码完成、待真机验收**（`ohos/` 工程 + 原生保存面板通道 + 纯 Dart 能力全开，详见 `docs/M4-执行手册.md`）。
+以 PRD 第十五章里程碑为准：M1 Windows、M2 Android、M3 批量与编辑增强（Windows + Android）已落地；M4 鸿蒙**真机验收通过（单机，2026-12-23，HUAWEI Pura 70 Pro+ / API 26）**（`ohos/` 工程 + 原生保存面板通道 + 纯 Dart 能力全开，详见 `docs/M4-执行手册.md` 与 `docs/M4-验收报告.md`）。
 注意 PRD 头部「鸿蒙优先于 Android / MVP 三端同步」是 v0.1 遗留声明，以 v0.5 修订记录与第十五章为准。
 
 ## 版本策略
@@ -23,7 +23,7 @@ Windows（首发基线）→ Android → HarmonyOS Next（M4）→ 微信小程�
   （新版本引入的 `material_ui` 未覆盖 `TargetPlatform.ohos`）；`file_selector` / `path_provider` 的 ohos 适配版 vendored 在 `third_party/ohos_plugins/`
 - 架构铁律：图像编解码、重采样、压缩全部走纯 Dart 库（`image` 包），
   平台插件只保留文件选择/保存等薄层（PRD 七.2）；鸿蒙导出走 `ohos/` 内原生保存面板（`DocumentViewPicker.save`）
-- 已知例外：SVG 光栅化、HEIF 解码、WebP 编码、AVIF 编解码（鸿蒙端均保持关闭）
+- 已知例外：SVG 光栅化、HEIF 解码、WebP 编码、AVIF 编解码（鸿蒙端 HEIF 解码已接入系统 ImageKit，其余保持关闭）
 
 ## 目录结构
 
@@ -82,7 +82,10 @@ flutter build hap --debug --target-platform ohos-x64     # 模拟器
 flutter build hap --debug --target-platform ohos-arm64   # 真机
 ```
 
-产物为 `ohos/entry/build/default/outputs/default/entry-default-unsigned.hap`（无签名配置时构建以「配置调试签名」提示结束，exit 1 属正常）；真机安装需在 DevEco Studio 配置自动签名。
+产物为 `ohos/entry/build/default/outputs/default/entry-default-signed.hap`（已在 DevEco 配置自动签名时；无签名配置则为 `entry-default-unsigned.hap` 并以「配置调试签名」提示结束，exit 1 属正常）。真机安装：`hdc install -r ohos/entry/build/default/outputs/default/entry-default-signed.hap`。
+
+- 自动签名由 DevEco Studio 生成，材料在 `~/.ohos/config/` 与 `ohos/.sign/sign-config.json5`（`.sign/` 已加入 `ohos/.gitignore`，不入库）；`flutter build hap` 会自动读取，无需改 `build-profile.json5`。
+- **跑过官方 Flutter 命令（`pub get` / `analyze` / `test`）后**，`.flutter-plugins-dependencies` 会被重写且丢失 `ohos` 段，DevEco Sync 会报 `00305010 Cannot read properties of undefined (reading 'filter')`。打开 DevEco 或构建 HAP 前先用 Flutter-OH 跑一次 `flutter pub get` 重新生成（该文件在 `.gitignore` 中）。
 
 ## 标注与打码（当前交互）
 
