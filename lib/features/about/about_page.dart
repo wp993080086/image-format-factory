@@ -9,6 +9,7 @@ import '../../app/native_licenses.dart';
 import '../../core/log/app_logger.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/responsive.dart';
 
 /// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志入口。
 ///
@@ -116,11 +117,9 @@ class _AboutPageState extends ConsumerState<AboutPage> {
       appBar: AppBar(title: const Text('关于'), leading: const AppBackButton()),
       body: AppScreen(
         padding: EdgeInsets.zero,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(AppTokens.spaceLg),
+        child: AppContent(
+          child: ListView(
+            padding: const EdgeInsets.all(AppTokens.spaceLg),
               children: [
                 // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行，行间分割线；
                 // 卡片水平内边距 16px（对应 .card 的四周内边距），行自身只留竖向 13px
@@ -241,7 +240,6 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 ),
               ],
             ),
-          ),
         ),
       ),
     );

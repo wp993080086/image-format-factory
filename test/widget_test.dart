@@ -1136,11 +1136,68 @@ void main() {
     expect(bar.x2 - bar.x1, greaterThan(bar.y2 - bar.y1), reason: '昵称条应为横向宽条');
 
     // 复用现有管线：落块即选中，属性条出现马赛克「块」滑块；撤销可用
-    expect(find.text('块'), findsOneWidget);
+    expect(find.text('像素块'), findsOneWidget);
     final undo = find.byWidgetPredicate(
       (w) => w is IconButton && w.tooltip == '上一步 (Ctrl+Z)',
     );
     expect(tester.widget<IconButton>(undo).onPressed, isNotNull);
+  });
+
+  testWidgets('标注页：像素块滑块只有小中大三级，尾部显示档位且不与标签重叠', (tester) async {
+    await _bootHome(tester, size: const ImageDimensions(512, 512));
+    await _enterFeature(tester, '标注与打码');
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    List<Annotation> anns() => container
+        .read(editorControllerProvider(EditorFeature.annotate))
+        .annotations;
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '头像块'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getCenter(find.byKey(const ValueKey('annotateCanvas'))),
+    );
+    await tester.pumpAndSettle();
+
+    // 512 宽原图：6 / 10 / 16（360 屏宽基准）→ 9 / 14 / 23 原图像素
+    expect(anns().single.mosaicBlock, 14, reason: '默认落在中挡');
+    expect(find.text('中'), findsOneWidget, reason: '尾部显示当前档位');
+    final blockSlider = find.byWidgetPredicate(
+      (w) => w is Slider && w.divisions == 2,
+    );
+    expect(blockSlider, findsOneWidget);
+    final slider = tester.widget<Slider>(blockSlider);
+    expect(slider.min, 0);
+    expect(slider.max, 2);
+    // 与上方整图模糊滑块等长
+    final blurSlider = find.byWidgetPredicate(
+      (w) => w is Slider && w.divisions == null,
+    );
+    expect(blurSlider, findsOneWidget);
+    expect(
+      tester.getRect(blockSlider).width,
+      closeTo(tester.getRect(blurSlider).width, 2),
+    );
+
+    // 标签与滑块之间留出间距，thumb 在最左时不再压住「块」字
+    final gap =
+        tester.getRect(blockSlider).left -
+        tester.getRect(find.text('像素块')).right;
+    expect(gap, greaterThanOrEqualTo(12));
+
+    final rect = tester.getRect(blockSlider);
+    await tester.dragFrom(rect.center, Offset(-rect.width, 0));
+    await tester.pumpAndSettle();
+    expect(anns().single.mosaicBlock, 9, reason: '拖到最左为小挡');
+    expect(find.text('小'), findsOneWidget);
+
+    await tester.dragFrom(rect.center, Offset(rect.width, 0));
+    await tester.pumpAndSettle();
+    expect(anns().single.mosaicBlock, 23, reason: '拖到最右为大挡');
+    expect(find.text('大'), findsOneWidget);
   });
 
   testWidgets('标注页：选中标注后拖动右下手柄可改变尺寸', (tester) async {

@@ -21,6 +21,24 @@ import '../editor/editor_state.dart';
 /// 标注页专用编辑会话（数据隔离，设计规范 08 节）。
 EditorFeature get _annotateFeature => EditorFeature.annotate;
 
+/// 马赛克格子三挡（小 / 中 / 大）：以 360 逻辑像素屏宽为基准折算到原图像素，
+/// 保证不同分辨率图片上看到的格子大小一致；中挡即落块默认值。
+const _mosaicCellScreens = <double>[6, 10, 16];
+const _mosaicRefWidth = 360.0;
+
+List<int> _mosaicBlockLevels(int sourceWidth) => [
+  for (final cell in _mosaicCellScreens)
+    math.max(2, (sourceWidth * cell / _mosaicRefWidth).round()),
+];
+
+int _nearestMosaicLevel(int block, List<int> levels) {
+  var best = 0;
+  for (var i = 1; i < levels.length; i++) {
+    if ((levels[i] - block).abs() < (levels[best] - block).abs()) best = i;
+  }
+  return best;
+}
+
 /// 标注页（PRD v0.6 / M3）：在图片上叠加八类标注，支持拖动定位与手柄调整。
 ///
 /// 标注存**原图坐标系**（与裁剪一致），视图缩放/平移只影响显示；
@@ -688,7 +706,7 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
         strokeWidth: 3,
         text: type == AnnotationType.text ? '文字' : '',
         fontSize: 24,
-        mosaicBlock: _defaultMosaicBlock(box),
+        mosaicBlock: _defaultMosaicBlock,
         // 涂抹打码：起点作为轨迹第一个点，半径在属性条可调
         points: type == AnnotationType.brush
             ? [_startOrigin.dx.round(), _startOrigin.dy.round()]
@@ -717,18 +735,8 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     return (_screenFontSize / screenPerSource).round().clamp(6, _maxFontSize);
   }
 
-  /// 马赛克块按屏幕约 10 逻辑像素反算到原图：固定 12 原图像素在高分辨率图
-  /// 缩到屏幕后不足 1 像素，看不出格子（真机反馈）。
-  static const _screenMosaicBlock = 10.0;
-
-  int _defaultMosaicBlock(Size box) {
-    final screenPerSource = _fitSize(box).width * _scale / _source.width;
-    if (screenPerSource <= 0) return 12;
-    return (_screenMosaicBlock / screenPerSource).round().clamp(
-      4,
-      math.max(40, _source.width),
-    );
-  }
+  /// 马赛克格子默认取三挡中的「中」，与属性条三挡滑块同基准。
+  int get _defaultMosaicBlock => _mosaicBlockLevels(_source.width)[1];
 
   /// 文字弹窗：新建（[origin] 为落点）或编辑已有文字（[editing] 为索引）。
   /// 落点是文字框中心；颜色在这里一次设定，放置后用四角手柄等比缩放。
@@ -1386,127 +1394,148 @@ class _PropertyBar extends ConsumerWidget {
     if (a.type == AnnotationType.text) return _propertyPlaceholder();
     final c = ref.read(editorControllerProvider(_annotateFeature).notifier);
     final color = Color(a.colorArgb);
-    // 块上限按图片宽度给，避免高分辨率图的默认块超出滑块范围被夹回小值。
-    final maxBlock = math
-        .max(40, state.decoded?.sourceSize.width ?? 40)
-        .toDouble();
+    final levels = _mosaicBlockLevels(state.decoded?.sourceSize.width ?? 360);
+    final level = _nearestMosaicLevel(a.mosaicBlock, levels);
+    final levelLabel = const ['小', '中', '大'][level];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 属性条宽度取当前面板内容宽度，让像素块行与上方整图模糊等宽
+        final fullWidth = constraints.maxWidth;
 
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppTokens.line)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 线/箭头/形状在属性条改色；文字改色在轻点编辑弹窗里一并完成；
-            // 马赛克/涂抹的颜色是占位色，不给改
-            if (a.type != AnnotationType.mosaic &&
-                a.type != AnnotationType.brush &&
-                a.type != AnnotationType.text)
-              IconButton(
-                tooltip: '颜色',
-                icon: Icon(Icons.palette, color: color),
-                onPressed: () => _pickColor(context, ref, a, idx),
-              ),
-            if (a.type != AnnotationType.text &&
-                a.type != AnnotationType.mosaic &&
-                a.type != AnnotationType.brush)
-              SizedBox(
-                width: 170,
-                child: Row(
-                  children: [
-                    const Text(
-                      '线宽',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight(550),
-                        color: AppTokens.ink2,
-                      ),
-                    ),
-                    Expanded(
-                      child: AppInlineSlider(
-                        value: a.strokeWidth.toDouble().clamp(1, 20),
-                        min: 1,
-                        max: 20,
-                        onChangeStart: (_) => c.beginAnnotationGesture(),
-                        onChangeEnd: (_) => c.endAnnotationGesture(),
-                        onChanged: (v) => c.updateAnnotation(
-                          idx,
-                          a.copyWith(strokeWidth: v.round()),
+        return Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 线/箭头/形状在属性条改色；文字改色在轻点编辑弹窗里一并完成；
+                // 马赛克/涂抹的颜色是占位色，不给改
+                if (a.type != AnnotationType.mosaic &&
+                    a.type != AnnotationType.brush &&
+                    a.type != AnnotationType.text)
+                  IconButton(
+                    tooltip: '颜色',
+                    icon: Icon(Icons.palette, color: color),
+                    onPressed: () => _pickColor(context, ref, a, idx),
+                  ),
+                if (a.type != AnnotationType.text &&
+                    a.type != AnnotationType.mosaic &&
+                    a.type != AnnotationType.brush)
+                  SizedBox(
+                    width: 170,
+                    child: Row(
+                      children: [
+                        const Text(
+                          '线宽',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight(550),
+                            color: AppTokens.ink2,
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            // 文案在放置弹窗里输入，字号由画布四角手柄等比缩放，
-            // 属性条不再提供字号滑块（避免与手柄缩放两套尺寸互相打架）。
-            if (a.type == AnnotationType.mosaic)
-              SizedBox(
-                width: 170,
-                child: Row(
-                  children: [
-                    const Text(
-                      '块',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight(550),
-                        color: AppTokens.ink2,
-                      ),
-                    ),
-                    Expanded(
-                      child: AppInlineSlider(
-                        value: a.mosaicBlock.toDouble().clamp(2, maxBlock),
-                        min: 2,
-                        max: maxBlock,
-                        onChangeStart: (_) => c.beginAnnotationGesture(),
-                        onChangeEnd: (_) => c.endAnnotationGesture(),
-                        onChanged: (v) => c.updateAnnotation(
-                          idx,
-                          a.copyWith(mosaicBlock: v.round()),
+                        Expanded(
+                          child: AppInlineSlider(
+                            value: a.strokeWidth.toDouble().clamp(1, 20),
+                            min: 1,
+                            max: 20,
+                            onChangeStart: (_) => c.beginAnnotationGesture(),
+                            onChangeEnd: (_) => c.endAnnotationGesture(),
+                            onChanged: (v) => c.updateAnnotation(
+                              idx,
+                              a.copyWith(strokeWidth: v.round()),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            if (a.type == AnnotationType.brush) ...[
-              SizedBox(
-                width: 160,
-                child: Row(
-                  children: [
-                    const Text(
-                      '笔刷',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight(550),
-                        color: AppTokens.ink2,
-                      ),
-                    ),
-                    Expanded(
-                      child: AppInlineSlider(
-                        value: a.brushRadius.toDouble().clamp(4, 60),
-                        min: 4,
-                        max: 60,
-                        onChangeStart: (_) => c.beginAnnotationGesture(),
-                        onChangeEnd: (_) => c.endAnnotationGesture(),
-                        onChanged: (v) => c.updateAnnotation(
-                          idx,
-                          a.copyWith(brushRadius: v.round()),
+                  ),
+                // 文案在放置弹窗里输入，字号由画布四角手柄等比缩放，
+                // 属性条不再提供字号滑块（避免与手柄缩放两套尺寸互相打架）。
+                if (a.type == AnnotationType.mosaic)
+                  SizedBox(
+                    width: fullWidth,
+                    child: Row(
+                      children: [
+                        // 与上方「整图模糊」同宽标签列，两条滑动条左右端对齐
+                        const SizedBox(
+                          width: 50,
+                          child: Text(
+                            '像素块',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight(580),
+                              color: AppTokens.ink2,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: AppTokens.spaceLg),
+                        Expanded(
+                          child: AppInlineSlider(
+                            value: level.toDouble(),
+                            min: 0,
+                            max: (levels.length - 1).toDouble(),
+                            divisions: levels.length - 1,
+                            label: levelLabel,
+                            onChangeStart: (_) => c.beginAnnotationGesture(),
+                            onChangeEnd: (_) => c.endAnnotationGesture(),
+                            onChanged: (v) => c.updateAnnotation(
+                              idx,
+                              a.copyWith(mosaicBlock: levels[v.round()]),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            levelLabel,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTokens.brandPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                  ),
+                if (a.type == AnnotationType.brush) ...[
+                  SizedBox(
+                    width: 160,
+                    child: Row(
+                      children: [
+                        const Text(
+                          '笔刷',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight(550),
+                            color: AppTokens.ink2,
+                          ),
+                        ),
+                        Expanded(
+                          child: AppInlineSlider(
+                            value: a.brushRadius.toDouble().clamp(4, 60),
+                            min: 4,
+                            max: 60,
+                            onChangeStart: (_) => c.beginAnnotationGesture(),
+                            onChangeEnd: (_) => c.endAnnotationGesture(),
+                            onChanged: (v) => c.updateAnnotation(
+                              idx,
+                              a.copyWith(brushRadius: v.round()),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

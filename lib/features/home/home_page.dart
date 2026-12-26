@@ -9,6 +9,7 @@ import '../../app/router.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import '../../ui/responsive.dart';
 import 'engine_animation.dart';
 
 /// 首页：纯功能入口（设计稿 home.html / 设计规范 08 节）。
@@ -39,17 +40,14 @@ class HomePage extends ConsumerWidget {
         ],
       ),
       body: AppScreen(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              children: const [
-                EngineAnimation(),
-                SizedBox(height: 16),
-                _FeatureGrid(),
-                _HomeSign(),
-              ],
-            ),
+        child: AppContent(
+          child: ListView(
+            children: const [
+              EngineAnimation(),
+              SizedBox(height: 16),
+              _FeatureGrid(),
+              _HomeSign(),
+            ],
           ),
         ),
       ),
@@ -114,8 +112,12 @@ class _FeatureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final columns = switch (appBreakpointOf(context)) {
+      AppBreakpoint.compact => 2,
+      _ => 3,
+    };
     return GridView.count(
-      crossAxisCount: 2,
+      crossAxisCount: columns,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 11,
