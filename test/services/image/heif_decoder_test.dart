@@ -15,26 +15,47 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('非 Android/Windows 端直接判不支持，不触碰通道', () async {
+  test('不支持平台的端（微信小程序）直接判不支持，不触碰通道', () async {
     var called = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       called = true;
       return null;
     });
 
-    for (final target in [
-      AppTarget.harmony,
-      AppTarget.wechatMini,
-    ]) {
-      final r = await HeifDecoder.decode(
-        heicBytes,
-        maxPixels: 32000000,
-        target: target,
-      );
-      expect(r.isSuccess, isFalse, reason: target.displayName);
-      expect(r.error, HeifDecodeError.unsupportedPlatform);
-    }
+    final r = await HeifDecoder.decode(
+      heicBytes,
+      maxPixels: 32000000,
+      target: AppTarget.wechatMini,
+    );
+    expect(r.isSuccess, isFalse);
+    expect(r.error, HeifDecodeError.unsupportedPlatform);
     expect(called, isFalse, reason: '不支持时不应发起平台调用');
+  });
+
+  test('支持端判定：Android / 鸿蒙 / Windows 为真，小程序为假', () {
+    expect(HeifDecoder.isSupportedFor(AppTarget.android), isTrue);
+    expect(HeifDecoder.isSupportedFor(AppTarget.harmony), isTrue);
+    expect(HeifDecoder.isSupportedFor(AppTarget.windows), isTrue);
+    expect(HeifDecoder.isSupportedFor(AppTarget.wechatMini), isFalse);
+  });
+
+  test('鸿蒙端走系统 ImageKit 通道，与 Android 同一接口', () async {
+    MethodCall? received;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      received = call;
+      return pngBytes;
+    });
+
+    final r = await HeifDecoder.decode(
+      heicBytes,
+      maxPixels: 32000000,
+      target: AppTarget.harmony,
+    );
+
+    expect(r.png, pngBytes);
+    expect(received?.method, 'decode');
+    expect(received?.arguments['maxPixels'], 32000000);
+    expect(received?.arguments['bytes'], heicBytes);
   });
 
   test('Windows 端走 libheif，不走平台通道', () async {

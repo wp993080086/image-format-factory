@@ -8,7 +8,7 @@ import 'heif_native.dart';
 
 /// HEIF 解码失败原因。
 enum HeifDecodeError {
-  /// 当前端没有 HEVC 解码能力（纯 Dart 无解码器，仅 Android 8.0+ 与 Windows 有）。
+  /// 当前端没有 HEVC 解码能力（纯 Dart 无解码器，仅 Android 8.0+、鸿蒙与 Windows 有）。
   unsupportedPlatform,
 
   /// 像素数超过本端上限，拒绝解码以免 OOM。
@@ -39,6 +39,8 @@ class HeifDecodeResult {
 ///
 /// 分端策略：
 /// - Android 8.0+：系统自带 HEVC 静态图解码，走 `MethodChannel` 拿 PNG；
+/// - 鸿蒙：系统 ImageKit 解码（`image.createImageSource`，API 12+ 支持 HEIC），
+///   与 Android 共用 `imageformatfactory/heif` 通道，同样拿 PNG；
 /// - Windows：FFI 直调 libheif，解码与 PNG 编码都在子 Isolate 内完成；
 /// - 其余端：没有可用通道，返回 [HeifDecodeError.unsupportedPlatform]，
 ///   由调用方报「暂不支持该格式」——不能报「文件已损坏」，
@@ -55,7 +57,9 @@ class HeifDecoder {
 
   /// 指定端是否具备 HEIF 解码能力。
   static bool isSupportedFor(AppTarget target) =>
-      target == AppTarget.android || target == AppTarget.windows;
+      target == AppTarget.android ||
+      target == AppTarget.harmony ||
+      target == AppTarget.windows;
 
   /// 解码为 PNG 字节。
   ///
@@ -71,7 +75,9 @@ class HeifDecoder {
   }) async {
     final current = target ?? AppPlatform.current;
 
-    if (current == AppTarget.android) {
+    // Android 与鸿蒙共用系统解码通道：两端原生侧都注册了同名
+    // `imageformatfactory/heif` 通道（Android BitmapFactory / 鸿蒙 ImageKit）。
+    if (current == AppTarget.android || current == AppTarget.harmony) {
       try {
         final png = await _channel.invokeMethod<Uint8List>('decode', {
           'bytes': bytes,
@@ -107,9 +113,7 @@ class HeifDecoder {
       }
     }
 
-    return const HeifDecodeResult.failure(
-      HeifDecodeError.unsupportedPlatform,
-    );
+    return const HeifDecodeResult.failure(HeifDecodeError.unsupportedPlatform);
   }
 }
 

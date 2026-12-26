@@ -5,9 +5,8 @@ import 'app_platform.dart';
 /// 原生端（dart:io 可用）的目标端检测实现。
 AppTarget detectNativeTarget() {
   if (Platform.isWindows) return AppTarget.windows;
-  // TODO(harmony): 在 Flutter-OH 分支上验证 Platform.operatingSystem 的实际取值
-  // （可能为 'ohos'，也可能被识别为 android）。验证前鸿蒙端会回落到 android，
-  // 两者按 PRD 走同一能力基线，不影响功能正确性。
+  // 已真机验证（2026-12-23，HarmonyOS 7.0.0.130 / API 26）：Flutter-OH 上
+  // Platform.operatingSystem 返回 'ohos'。
   if (Platform.operatingSystem == 'ohos') return AppTarget.harmony;
   if (Platform.isAndroid) return AppTarget.android;
   return AppTarget.android;

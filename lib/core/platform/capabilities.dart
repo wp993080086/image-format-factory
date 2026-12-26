@@ -111,8 +111,9 @@ class PlatformCapabilities {
     AppTarget.harmony => PlatformCapabilities(
       target: target,
       // 纯 Dart 能力全开（M4）：TIFF 导入、TIFF / GIF 导出与动图重编码
-      // 均走 image 包纯 Dart 实现；HEIC / AVIF 解码与 WebP 编码需系统原生能力，保持关闭。
-      importFormats: {..._mainstreamImport, ImageFormat.tiff},
+      // 均走 image 包纯 Dart 实现；HEIC / HEIF 走系统 ImageKit 解码通道
+      // （与 Android 的系统解码同类）；AVIF 解码与 WebP 编码仍需原生能力，保持关闭。
+      importFormats: {..._mainstreamImport, ImageFormat.heic, ImageFormat.tiff},
       exportFormats: {
         ..._mainstreamExport,
         ImageFormat.ico,
@@ -121,8 +122,8 @@ class PlatformCapabilities {
       },
       dragDropImport: false,
       albumPickImport: false,
-      // H5 原生保存面板代码已接入（OhosSaveChannel.ets），真机验证通过后置 true。
-      systemSavePanel: false,
+      // 已落地：原生保存面板（DocumentViewPicker.save），2026-12-23 真机验证（H8）
+      systemSavePanel: true,
       animatedReencode: true,
       maxPixels: 32 * 1000 * 1000,
     ),

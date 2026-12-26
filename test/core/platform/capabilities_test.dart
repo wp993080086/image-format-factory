@@ -33,17 +33,13 @@ void main() {
       }
     });
 
-    test('HEIC/HEIF 在 Android 与 Windows 可导入', () {
-      // Android：系统内置 HEVC 解码；Windows：随包分发 libheif
+    test('HEIC/HEIF 在 Android / Windows / 鸿蒙可导入', () {
+      // Android：系统内置 HEVC 解码；Windows：随包分发 libheif；
+      // 鸿蒙：系统 ImageKit 解码（API 12+ 支持 HEIC）
       expect(android.canImport(ImageFormat.heic), isTrue);
       expect(windows.canImport(ImageFormat.heic), isTrue);
-      for (final caps in [harmony, mini]) {
-        expect(
-          caps.canImport(ImageFormat.heic),
-          isFalse,
-          reason: caps.target.displayName,
-        );
-      }
+      expect(harmony.canImport(ImageFormat.heic), isTrue);
+      expect(mini.canImport(ImageFormat.heic), isFalse);
     });
 
     test('AVIF 导入：Windows 走 CLI、Android 走系统解码，其余端关闭', () {
@@ -169,13 +165,12 @@ void main() {
       expect(mini.systemSavePanel, isFalse);
     });
 
-    test('系统保存面板：Android 已落地 SAF，鸿蒙通道已接入待真机验证', () {
+    test('系统保存面板：Android SAF 与鸿蒙原生保存面板均已落地', () {
       expect(android.systemSavePanel, isTrue);
-      // H5 原生保存面板代码已接入，真机验证通过后能力位置 true（H8）
-      expect(harmony.systemSavePanel, isFalse);
+      expect(harmony.systemSavePanel, isTrue);
     });
 
-    test('鸿蒙纯 Dart 能力全开，HEIC/AVIF/WebP 保持关闭', () {
+    test('鸿蒙纯 Dart 能力全开 + HEIC 系统解码，AVIF/WebP 保持关闭', () {
       for (final f in [
         ImageFormat.jpeg,
         ImageFormat.png,
@@ -185,6 +180,7 @@ void main() {
         ImageFormat.apng,
         ImageFormat.ico,
         ImageFormat.tiff,
+        ImageFormat.heic,
       ]) {
         expect(harmony.canImport(f), isTrue, reason: '导入 ${f.name}');
       }
@@ -198,7 +194,6 @@ void main() {
       ]) {
         expect(harmony.canExport(f), isTrue, reason: '导出 ${f.name}');
       }
-      expect(harmony.canImport(ImageFormat.heic), isFalse);
       expect(harmony.canImport(ImageFormat.avif), isFalse);
       expect(harmony.canExport(ImageFormat.webp), isFalse);
       expect(harmony.canExport(ImageFormat.avif), isFalse);
