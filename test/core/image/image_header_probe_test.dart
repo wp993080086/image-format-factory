@@ -159,4 +159,37 @@ void main() {
       expect(p.width, 1024);
     });
   });
+
+  group('ImageHeaderProbe.hasHdrGainMap', () {
+    Uint8List jpegWithText(String text) => Uint8List.fromList([
+      0xFF, 0xD8, 0xFF, 0xE2, 0, 40, // SOI + APP2 占位
+      ...text.codeUnits,
+      ...List<int>.filled(12, 0),
+    ]);
+
+    test('识别 ISO 21496-1 增益图标识', () {
+      expect(
+        ImageHeaderProbe.hasHdrGainMap(
+          jpegWithText('urn:iso:std:iso:ts:21496:-1'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('识别 XMP hdrgm 增益图标识', () {
+      expect(
+        ImageHeaderProbe.hasHdrGainMap(jpegWithText('<hdrgm:Version>1.0')),
+        isTrue,
+      );
+    });
+
+    test('普通 JPEG 头不含增益图', () {
+      expect(
+        ImageHeaderProbe.hasHdrGainMap(
+          jpegWithText('JFIF\u0000\u0001\u0001\u0000'),
+        ),
+        isFalse,
+      );
+    });
+  });
 }

@@ -23,6 +23,7 @@ import '../../core/image/resize_geometry.dart';
 import '../../services/file/export_service.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/responsive.dart';
 import '../../ui/line_icon.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
@@ -74,7 +75,8 @@ class _ExportPageState extends ConsumerState<ExportPage> {
       appBar: AppBar(title: Text(widget.title), leading: const AppBackButton()),
       body: AppScreen(
         padding: EdgeInsets.zero,
-        child: switch (state.stage) {
+        child: AppContent(
+          child: switch (state.stage) {
           EditorStage.empty => _EmptyView(
             onPick: () => _controller.pickAndLoad(),
           ),
@@ -100,6 +102,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
                 ref.read(exportParamsProvider(_feature).notifier).startExport(),
           ),
         },
+        ),
       ),
     );
   }
@@ -404,6 +407,8 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
           editor.cropShape == CropShape.circle &&
           !target.supportsAlpha)
         '圆形遮罩的圆外区域在 ${target.displayName} 中会填充为白色',
+      // 导出必然重编码，源图的 HDR 增益图（HDR Vivid 等）不会被写回
+      if (imported.hasHdrGainMap) 'HDR Vivid 不会保留',
     ];
 
     return CallbackShortcuts(
@@ -544,7 +549,7 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
             ],
             for (final hint in hints) ...[
               const SizedBox(height: AppTokens.spaceMd),
-              _HintBar(text: hint),
+              AppHintBar(text: hint),
             ],
             const SizedBox(height: AppTokens.spaceLg),
             EstimateBar(
@@ -856,38 +861,6 @@ String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
-}
-
-/// 参数提示条（透明通道丢失 / WebP 降级，PRD 四.4 / 四.5）。
-class _HintBar extends StatelessWidget {
-  const _HintBar({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      tinted: true,
-      padding: const EdgeInsets.all(AppTokens.spaceMd),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline,
-            size: 18,
-            color: AppTokens.brandPrimary,
-          ),
-          const SizedBox(width: AppTokens.spaceSm),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: AppTokens.brandDeep),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// ICO 尺寸勾选区（PRD 一.4）：默认全选，超过原图较短边的尺寸置灰。

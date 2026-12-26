@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/image/image_format.dart';
 import '../../core/image/format_detector.dart';
+import '../../core/image/image_header_probe.dart';
 import '../../core/platform/app_platform.dart';
 import '../../core/platform/capabilities.dart';
 
@@ -16,6 +17,7 @@ class ImportResult {
     required this.format,
     required this.isAnimated,
     required this.extensionMismatch,
+    this.hasHdrGainMap = false,
   });
 
   final String fileName;
@@ -29,6 +31,9 @@ class ImportResult {
 
   /// 扩展名与内容不一致（内容可识别且与扩展名推断结果不同）。
   final bool extensionMismatch;
+
+  /// 源图含 HDR 增益图（HDR Vivid 等）：重编码导出后不保留。
+  final bool hasHdrGainMap;
 
   int get sizeInBytes => bytes.length;
 
@@ -112,6 +117,7 @@ class ImportService {
       format: format,
       isAnimated: detected?.isAnimated ?? false,
       extensionMismatch: detected != null && byExt != null && byExt != format,
+      hasHdrGainMap: ImageHeaderProbe.hasHdrGainMap(bytes),
     );
   }
 }

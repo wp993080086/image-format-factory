@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/batch/batch_models.dart';
 import '../../core/image/image_format.dart';
 import '../../core/image/watermark.dart';
+import '../../services/file/export_service.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/responsive.dart';
 import 'batch_controller.dart';
 
 const _positionLabels = <WatermarkPosition, String>{
@@ -46,16 +48,19 @@ class BatchPage extends ConsumerWidget {
         padding: EdgeInsets.zero,
         child: state.stage == BatchStage.picking
             ? const AppBusyState(label: '正在读取图片…')
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: ListView(
-                    padding: const EdgeInsets.all(AppTokens.spaceLg),
-                    children: [
+            : AppContent(
+                child: ListView(
+                  padding: const EdgeInsets.all(AppTokens.spaceLg),
+                  children: [
                       _PickerCard(state: state, notifier: notifier),
                       const SizedBox(height: AppTokens.spaceLg),
                       if (state.stage == BatchStage.configuring) ...[
                         _ConfigCard(config: state.config, notifier: notifier),
+                        // 任一源图含 HDR 增益图时提示：重编码导出只保留 SDR 画面
+                        if (state.items.any((i) => i.hasHdrGainMap)) ...[
+                          const SizedBox(height: AppTokens.spaceMd),
+                          const AppHintBar(text: 'HDR Vivid 不会保留'),
+                        ],
                         const SizedBox(height: AppTokens.spaceLg),
                         GradientButton(
                           onPressed: notifier.run,
@@ -71,7 +76,6 @@ class BatchPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ),
       ),
     );
   }
@@ -525,7 +529,11 @@ class _ResultCard extends StatelessWidget {
               icon: r.isSuccess ? Icons.check_circle : Icons.error_outline,
               iconColor: r.isSuccess ? AppTokens.success : AppTokens.danger,
               title: r.item.fileName,
-              subtitle: r.isSuccess ? (r.savedPath ?? '已保存') : '${r.error}',
+              subtitle: r.isSuccess
+                  ? (r.savedPath == null
+                        ? '已保存'
+                        : displaySavedPath(r.savedPath))
+                  : '${r.error}',
               divider: true,
             ),
           ),

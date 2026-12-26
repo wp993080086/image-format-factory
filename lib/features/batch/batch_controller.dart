@@ -113,6 +113,7 @@ class BatchController extends Notifier<BatchState> {
           animated: r.isAnimated,
           format: r.format,
           previewPng: previewPng,
+          hasHdrGainMap: r.hasHdrGainMap,
         ),
       );
     }

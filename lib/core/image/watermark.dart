@@ -26,7 +26,12 @@ class TextWatermark {
   /// 水印文字（支持中文与 ASCII，常用汉字取 GB2312 一级字库）。
   final String text;
 
-  /// 字号（像素），按 24px 基准缩放字形。
+  /// 字号与边距按「屏幕显示像素」解释：以图片铺满
+  /// [referenceWidth] 逻辑像素宽屏幕时为基准，导出时按原图宽度等比换算，
+  /// 保证高分辨率原图上水印的视觉占比与屏幕上看到的一致。
+  static const int referenceWidth = 360;
+
+  /// 字号（屏幕显示像素），按 [referenceWidth] 基准换算后作用于原图。
   final int fontSize;
 
   /// 颜色（ARGB 32 位）。
@@ -83,8 +88,14 @@ img.Image applyTextWatermark(img.Image source, TextWatermark w) {
     _b(w.colorArgb),
     alpha,
   );
+  // 字号与边距是屏幕显示像素，按原图宽度换算成位图像素
+  // （3072 宽原图：字号 24 → 205px，与 360vp 屏宽预览的观感一致）
+  final scale = source.width / TextWatermark.referenceWidth;
+  final fontSize = math.max(6, (w.fontSize * scale).round());
+  final margin = (w.margin * scale).round();
+
   // 用内嵌中文字体（按字号缩放），支持中文与 ASCII
-  final font = CjkText.fontFor(w.text, w.fontSize);
+  final font = CjkText.fontFor(w.text, fontSize);
 
   // 量出文字实际尺寸，用于定位与旋转画布。
   // 宽度按 xAdvance 累加，字库外字符跳过（与 drawString 的跳过行为一致）。
@@ -94,7 +105,7 @@ img.Image applyTextWatermark(img.Image source, TextWatermark w) {
     if (ch != null) textW += ch.xAdvance;
   }
   // 高度含 yOffset，用 CjkText 的统一度量，避免与字形的留白规则脱节。
-  final textH = CjkText.measureInkHeight(w.text, w.fontSize);
+  final textH = CjkText.measureInkHeight(w.text, fontSize);
   if (textW <= 0 || textH <= 0) return result;
 
   // 在独立透明画布上画文字，支持旋转后再整体合成
@@ -119,8 +130,8 @@ img.Image applyTextWatermark(img.Image source, TextWatermark w) {
     // 视觉上松散覆盖整图
     final gapX = math.max(1, placed.width);
     final gapY = math.max(1, placed.height);
-    for (var y = w.margin; y < result.height; y += placed.height + gapY) {
-      for (var x = w.margin; x < result.width; x += placed.width + gapX) {
+    for (var y = margin; y < result.height; y += placed.height + gapY) {
+      for (var x = margin; x < result.width; x += placed.width + gapX) {
         img.compositeImage(result, placed, dstX: x, dstY: y);
       }
     }
@@ -131,7 +142,7 @@ img.Image applyTextWatermark(img.Image source, TextWatermark w) {
       source.height,
       placed.width,
       placed.height,
-      w.margin,
+      margin,
     );
     img.compositeImage(result, placed, dstX: pos.x, dstY: pos.y);
   }

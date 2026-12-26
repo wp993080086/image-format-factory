@@ -120,6 +120,7 @@ class BatchItem {
     this.animated = false,
     this.format,
     this.previewPng,
+    this.hasHdrGainMap = false,
   });
 
   final int id;
@@ -134,6 +135,9 @@ class BatchItem {
 
   /// 选图时生成的缩略图，供列表与统一图片卡片复用。
   final Uint8List? previewPng;
+
+  /// 源图含 HDR 增益图（HDR Vivid 等）：重编码导出后不保留。
+  final bool hasHdrGainMap;
 }
 
 /// 单个输入的导出结果。

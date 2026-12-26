@@ -170,6 +170,36 @@ class ImageHeaderProbe {
     return ImageDimensions(width, height);
   }
 
+  /// 源图是否含 HDR 增益图（HDR Vivid / Ultra HDR / ISO 21496-1）。
+  ///
+  /// 增益图元数据以 ASCII 标识写在文件元数据段中：ISO 21496-1 为
+  /// `urn:iso:std:iso:ts:21496`（JPEG APP2 / HEIC item），XMP 增益图为
+  /// `hdrgm`。导出会重编码为普通 SDR 图片，检测到后由 UI 提示用户。
+  static bool hasHdrGainMap(Uint8List bytes) =>
+      _containsAscii(bytes, _iso21496Id) ||
+      _containsAscii(bytes, _hdrGainMapXmpId);
+
+  static const _iso21496Id = 'urn:iso:std:iso:ts:21496';
+  static const _hdrGainMapXmpId = 'hdrgm';
+
+  /// 字节流子串查找（ASCII 文本标识，长度 ≤ 25 字节）。
+  static bool _containsAscii(Uint8List bytes, String needle) {
+    final first = needle.codeUnitAt(0);
+    final last = bytes.length - needle.length;
+    for (var i = 0; i <= last; i++) {
+      if (bytes[i] != first) continue;
+      var match = true;
+      for (var j = 1; j < needle.length; j++) {
+        if (bytes[i + j] != needle.codeUnitAt(j)) {
+          match = false;
+          break;
+        }
+      }
+      if (match) return true;
+    }
+    return false;
+  }
+
   // --- 字节工具 ---
 
   static int _readUint16LE(Uint8List b, int p) => b[p] | (b[p + 1] << 8);
