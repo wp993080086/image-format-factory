@@ -1650,4 +1650,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(SwitchListTile, '导出为动图'), findsNothing);
   });
+
+  testWidgets('导出页空态：导出按钮 icon 与文案整体居中', (tester) async {
+    await _bootHome(tester);
+    await tester.tap(find.text('格式转换'));
+    await tester.pumpAndSettle();
+
+    final button = find.ancestor(
+      of: find.text('导出 JPEG'),
+      matching: find.byType(FilledButton),
+    );
+    expect(button, findsOneWidget);
+    final icon = find.descendant(
+      of: button,
+      matching: find.byWidgetPredicate((w) => w is CustomPaint && w.size == const Size(18, 18)),
+    );
+    expect(icon, findsOneWidget);
+    final btnRect = tester.getRect(button);
+    final iconRect = tester.getRect(icon);
+    final labelRect = tester.getRect(find.text('导出 JPEG'));
+    expect(
+      (iconRect.left + labelRect.right) / 2,
+      closeTo((btnRect.left + btnRect.right) / 2, 1),
+    );
+  });
 }

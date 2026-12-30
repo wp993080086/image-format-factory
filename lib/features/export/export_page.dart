@@ -973,16 +973,14 @@ class _EmptyView extends StatelessWidget {
         const _EstimatePlaceholder(),
         const SizedBox(height: AppTokens.spaceSm),
         PickBlockTap(
-          child: GradientButton(
+          child: GradientButton.icon(
             onPressed: () {},
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LineDraw(LineIcon.download, size: 18, color: Colors.white),
-                SizedBox(width: AppTokens.spaceSm - 1),
-                Text('导出 JPEG'),
-              ],
+            icon: const LineDraw(
+              LineIcon.download,
+              size: 18,
+              color: Colors.white,
             ),
+            label: const Text('导出 JPEG'),
           ),
         ),
       ],
