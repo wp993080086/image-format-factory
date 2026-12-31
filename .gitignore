@@ -63,3 +63,4 @@ app.*.map.json
 #
 .screenshots
 .trae-html-share-packages
+temp
