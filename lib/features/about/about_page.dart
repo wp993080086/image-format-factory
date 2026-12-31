@@ -9,6 +9,7 @@ import '../../app/native_licenses.dart';
 import '../../core/log/app_logger.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/line_icon.dart';
 import '../../ui/responsive.dart';
 
 /// 关于页（PRD 十三、十六章）：版本、隐私说明、开源许可、诊断日志入口。
@@ -112,134 +113,129 @@ class _AboutPageState extends ConsumerState<AboutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('关于'), leading: const AppBackButton()),
       body: AppScreen(
         padding: EdgeInsets.zero,
         child: AppContent(
           child: ListView(
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-              children: [
-                // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行，行间分割线；
-                // 卡片水平内边距 16px（对应 .card 的四周内边距），行自身只留竖向 13px
-                const AppCard(
-                  padding: EdgeInsets.fromLTRB(
-                    AppTokens.spaceLg,
-                    AppTokens.spaceXs,
-                    AppTokens.spaceLg,
-                    AppTokens.spaceXs,
-                  ),
-                  child: Column(
-                    children: [
-                      AppListTile(
-                        icon: Icons.photo_size_select_large,
-                        title: appName,
-                        subtitle: '版本 $appVersionLabel',
-                        divider: true,
-                      ),
-                      AppListTile(
-                        icon: Icons.person_outline,
-                        title: '作者',
-                        subtitle: '鹏多多',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppTokens.spaceLg),
-                const SectionLabel('隐私说明'),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final point in privacyPoints)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppTokens.spaceSm,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.check,
-                                size: 16,
-                                color: AppTokens.brandPrimary,
-                              ),
-                              const SizedBox(width: AppTokens.spaceSm),
-                              Expanded(
-                                child: Text(
-                                  point,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppTokens.spaceLg),
-                const SectionLabel('诊断日志'),
-                // 设计稿 .about-list-card：左右 16px、上下 0，行自身竖向 13px
-                AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.spaceLg,
-                  ),
-                  child: AppListTile(
-                    icon: Icons.description_outlined,
-                    title: '诊断日志',
-                    subtitle: '操作记录 · 最近 3 次会话',
-                    trailing: const Icon(
-                      Icons.chevron_right,
-                      size: 16,
-                      color: AppTokens.ink4,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              // 设计稿（about.html）：版本卡含 应用名/版本 + 作者 两行，行间分割线；
+              // 卡片水平内边距 16px（对应 .card 的四周内边距），行自身只留竖向 13px
+              const AppCard(
+                padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
+                child: Column(
+                  children: [
+                    AppListTile(
+                      lineIcon: LineIcon.image,
+                      title: appName,
+                      subtitle: '版本 $appVersionLabel',
+                      divider: true,
                     ),
-                    onTap: () => context.push(AppRoutes.logs),
-                  ),
+                    AppListTile(
+                      lineIcon: LineIcon.person,
+                      title: '作者',
+                      subtitle: '鹏多多',
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppTokens.spaceLg),
-                const SectionLabel('开源许可'),
-                AppCard(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTokens.spaceLg,
-                    AppTokens.spaceXs,
-                    AppTokens.spaceLg,
-                    AppTokens.spaceXs,
-                  ),
-                  child: Column(
-                    children: [
-                      AppListTile(
-                        icon: Icons.description_outlined,
-                        title: '第三方组件许可',
-                        subtitle: 'Flutter、image、file_selector 等',
-                        trailing: const Icon(
-                          Icons.chevron_right,
-                          size: 16,
-                          color: AppTokens.ink4,
-                        ),
-                        divider: true,
-                        onTap: () => showLicensePage(
-                          context: context,
-                          applicationName: appName,
-                          applicationVersion: appVersionLabel,
-                        ),
-                      ),
-                      AppListTile(
-                        icon: Icons.extension_outlined,
-                        title: '原生库许可',
-                        subtitle: 'Windows 端随包分发的编解码库',
-                        trailing: const Icon(
-                          Icons.chevron_right,
-                          size: 16,
-                          color: AppTokens.ink4,
-                        ),
-                        onTap: _showNativeLicenseList,
+              ),
+              const SizedBox(height: 14),
+              const SectionLabel('隐私说明', top: 0),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < privacyPoints.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 11),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: LineDraw(
+                              LineIcon.check,
+                              size: 16,
+                              color: AppTokens.success,
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              privacyPoints[i],
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.55,
+                                color: AppTokens.ink2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 14),
+              const SectionLabel('诊断日志', top: 0),
+              // 设计稿 .about-list-card：左右 16px、上下 0，行自身竖向 13px
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceLg,
+                ),
+                child: AppListTile(
+                  lineIcon: LineIcon.fileText,
+                  title: '诊断日志',
+                  subtitle: '操作记录 · 最近 3 次会话',
+                  trailing: const LineDraw(
+                    LineIcon.chevronRight,
+                    size: 16,
+                    color: AppTokens.ink4,
+                  ),
+                  onTap: () => context.push(AppRoutes.logs),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const SectionLabel('开源许可', top: 0),
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceLg,
+                ),
+                child: Column(
+                  children: [
+                    AppListTile(
+                      lineIcon: LineIcon.fileText,
+                      title: '第三方组件许可',
+                      subtitle: 'Flutter、image、file_selector 等',
+                      trailing: const LineDraw(
+                        LineIcon.chevronRight,
+                        size: 16,
+                        color: AppTokens.ink4,
+                      ),
+                      divider: true,
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: appName,
+                        applicationVersion: appVersionLabel,
+                      ),
+                    ),
+                    AppListTile(
+                      lineIcon: LineIcon.puzzle,
+                      title: '随包分发的开源库',
+                      subtitle: '编解码等第三方原生库',
+                      trailing: const LineDraw(
+                        LineIcon.chevronRight,
+                        size: 16,
+                        color: AppTokens.ink4,
+                      ),
+                      onTap: _showNativeLicenseList,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -176,15 +176,16 @@ class _LogsPageState extends ConsumerState<LogsPage> {
         ],
       ),
       body: AppScreen(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 24),
         child: ListView(
           children: [
             _MetaBar(sessions: _sessions.length, total: _total),
-            const SizedBox(height: AppTokens.spaceLg),
+            const SizedBox(height: 10),
             const _TipText(),
-            const SizedBox(height: AppTokens.spaceLg),
+            const SizedBox(height: 16),
             for (final session in _sessions) ...[
               _SessionCard(session: session),
-              const SizedBox(height: AppTokens.spaceLg),
+              const SizedBox(height: 16),
             ],
             const _EndNote(),
           ],
@@ -232,24 +233,25 @@ class _MetaBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: _Meta(value: '$sessions', label: '会话'),
-          ),
-          Expanded(
-            child: _Meta(value: '$total', label: '条记录'),
-          ),
-          const Expanded(
-            child: _Meta(value: '记录中', label: '本次进程', live: true),
-          ),
-        ],
-      ),
+    return Row(
+      children: [
+        Expanded(
+          child: _Meta(value: '$sessions', label: '会话'),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Meta(value: '$total', label: '条记录'),
+        ),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: _Meta(value: '记录中', label: '本次进程', live: true),
+        ),
+      ],
     );
   }
 }
 
+/// 统计小卡（设计稿 .log-meta .m）：银白渐变底 + 描边 + 大号读数。
 class _Meta extends StatelessWidget {
   const _Meta({required this.value, required this.label, this.live = false});
 
@@ -259,38 +261,69 @@ class _Meta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (live) ...[
-              Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(
-                  color: AppTokens.success,
-                  shape: BoxShape.circle,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFDFEFE), Color(0xFFF2F6F8)],
+        ),
+        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+        border: Border.all(color: AppTokens.line),
+        boxShadow: const [
+          BoxShadow(color: Color(0xEBFFFFFF), offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (live) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: AppTokens.accentAmber,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: Color(0x29D3902F), spreadRadius: 3),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                value,
+                style: live
+                    ? const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight(650),
+                        color: AppTokens.brandDeep,
+                      )
+                    : const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight(720),
+                        height: 1.2,
+                        color: AppTokens.brandDeep,
+                        fontFamily: AppTokens.monoFontFamily,
+                        fontFamilyFallback: AppTokens.monoFontFallback,
+                      ),
               ),
-              const SizedBox(width: 5),
             ],
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight(700),
-                color: AppTokens.brandCyan,
-              ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              letterSpacing: 0.4,
+              color: AppTokens.ink4,
             ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: AppTokens.ink3),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -300,10 +333,13 @@ class _TipText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Text(
-      '记录本次启动后的全部操作，按时间倒序排列。最多保留最近 3 次会话，'
-      '应用进程结束后自动清空。导出前请确认内容不含敏感路径。',
-      style: TextStyle(fontSize: 11.5, color: AppTokens.ink3, height: 1.55),
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 2),
+      child: Text(
+        '记录本次启动后的全部操作，按时间倒序排列。最多保留最近 3 次会话，'
+        '应用进程结束后自动清空。导出前请确认内容不含敏感路径。',
+        style: TextStyle(fontSize: 11.5, color: AppTokens.ink3, height: 1.55),
+      ),
     );
   }
 }
@@ -321,53 +357,106 @@ class _SessionCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(width: 3, height: 15, color: AppTokens.brandCyan),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                session.label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight(650),
-                  color: AppTokens.ink1,
-                ),
+            Container(
+              width: 3,
+              height: 13,
+              decoration: BoxDecoration(
+                gradient: AppTokens.brandGradient,
+                borderRadius: BorderRadius.circular(1),
               ),
             ),
-            if (session.now)
+            const SizedBox(width: 8),
+            Text(
+              session.label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight(660),
+                color: AppTokens.ink1,
+              ),
+            ),
+            if (session.now) ...[
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppTokens.tintCyan,
+                  color: AppTokens.tintAmber,
                   borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+                  border: Border.all(color: const Color(0x4DD3902F)),
                 ),
                 child: const Text(
                   '当前',
-                  style: TextStyle(fontSize: 10, color: AppTokens.brandCyan),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppTokens.accentAmber,
+                  ),
                 ),
               ),
+            ],
             if (session.start != null) ...[
-              const SizedBox(width: 8),
+              const Spacer(),
               Text(
                 '${session.start} · ${entries.length} 条',
-                style: const TextStyle(fontSize: 10.5, color: AppTokens.ink4),
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppTokens.ink4,
+                  fontFamily: AppTokens.monoFontFamily,
+                  fontFamilyFallback: AppTokens.monoFontFallback,
+                ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 8),
-        AppCard(
-          padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSm),
-          child: Column(
+        const SizedBox(height: 9),
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDFEFE), Color(0xFFF3F7F9)],
+            ),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+            border: Border.all(color: AppTokens.line),
+            boxShadow: AppTokens.shadows,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
             children: [
-              for (final entry in entries) _LogRow(entry: entry),
-              if (entries.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(AppTokens.spaceMd),
-                  child: Text(
-                    '本次会话暂无日志',
-                    style: TextStyle(fontSize: 12, color: AppTokens.ink4),
-                  ),
+              if (entries.isNotEmpty)
+                const Positioned(
+                  left: 85.5,
+                  top: 16,
+                  bottom: 16,
+                  width: 1,
+                  child: ColoredBox(color: AppTokens.line),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < entries.length; i++)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: i == 0
+                              ? null
+                              : const Border(
+                                  top: BorderSide(color: AppTokens.line),
+                                ),
+                        ),
+                        child: _LogRow(entry: entries[i]),
+                      ),
+                    if (entries.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(AppTokens.spaceMd),
+                        child: Text(
+                          '本次会话暂无日志',
+                          style: TextStyle(fontSize: 12, color: AppTokens.ink4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -382,10 +471,31 @@ class _LogRow extends StatelessWidget {
   final _Entry entry;
 
   Color get _dotColor => switch (entry.type) {
-    _LogType.system => AppTokens.info,
+    _LogType.system => AppTokens.ink4,
+    _LogType.page => const Color(0xFF3F9FAE),
+    _LogType.tap => AppTokens.accentAmber,
+    _LogType.action => AppTokens.success,
+  };
+
+  Color get _kindColor => switch (entry.type) {
+    _LogType.system => AppTokens.ink3,
     _LogType.page => AppTokens.brandCyan,
     _LogType.tap => AppTokens.accentAmber,
     _LogType.action => AppTokens.success,
+  };
+
+  Color get _kindBg => switch (entry.type) {
+    _LogType.system => const Color(0x1A6D8792),
+    _LogType.page => const Color(0x1A2B8794),
+    _LogType.tap => const Color(0x1AD3902F),
+    _LogType.action => const Color(0x1A2F9E7B),
+  };
+
+  Color get _kindBorder => switch (entry.type) {
+    _LogType.system => AppTokens.lineStrong,
+    _LogType.page => const Color(0x3D2B8794),
+    _LogType.tap => const Color(0x47D3902F),
+    _LogType.action => const Color(0x472F9E7B),
   };
 
   String get _typeLabel => switch (entry.type) {
@@ -398,10 +508,7 @@ class _LogRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceLg,
-        vertical: AppTokens.spaceSm,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -409,41 +516,71 @@ class _LogRow extends StatelessWidget {
             width: 58,
             child: Text(
               entry.time,
+              textAlign: TextAlign.right,
               style: const TextStyle(
-                fontSize: 10,
-                color: AppTokens.ink4,
+                fontSize: 10.5,
+                color: AppTokens.ink3,
                 fontFamily: AppTokens.monoFontFamily,
+                fontFamilyFallback: AppTokens.monoFontFallback,
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4, right: 8),
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: _dotColor,
-                shape: BoxShape.circle,
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 16,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Center(
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: _dotColor,
+                    shape: BoxShape.circle,
+                    boxShadow: const [
+                      BoxShadow(color: Color(0xFFFDFEFE), spreadRadius: 3),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(
-                      _typeLabel,
-                      style: TextStyle(fontSize: 10, color: _dotColor),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _kindBg,
+                        borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+                        border: Border.all(color: _kindBorder),
+                      ),
+                      child: Text(
+                        _typeLabel,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: _kindColor,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         entry.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight(600),
+                          fontWeight: FontWeight.w600,
                           color: AppTokens.ink1,
                         ),
                       ),
@@ -451,12 +588,17 @@ class _LogRow extends StatelessWidget {
                   ],
                 ),
                 if (entry.detail != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     entry.detail!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 10.5,
-                      color: AppTokens.ink4,
+                      color: AppTokens.ink3,
+                      height: 1.4,
+                      fontFamily: AppTokens.monoFontFamily,
+                      fontFamilyFallback: AppTokens.monoFontFallback,
                     ),
                   ),
                 ],
@@ -475,11 +617,17 @@ class _EndNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppTokens.spaceLg),
+      padding: EdgeInsets.fromLTRB(0, 2, 0, 6),
       child: Center(
         child: Text(
           '— 仅保留最近 3 次会话 —',
-          style: TextStyle(fontSize: 11, color: AppTokens.ink4),
+          style: TextStyle(
+            fontSize: 10,
+            letterSpacing: 1,
+            color: AppTokens.ink4,
+            fontFamily: AppTokens.monoFontFamily,
+            fontFamilyFallback: AppTokens.monoFontFallback,
+          ),
         ),
       ),
     );
