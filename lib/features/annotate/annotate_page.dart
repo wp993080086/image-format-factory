@@ -57,11 +57,12 @@ class AnnotatePage extends ConsumerWidget {
       // 键盘弹出时不压缩画布，否则图片会跟着重新适配、比例位置全变；
       // 文字编辑弹窗自身会按 viewInsets 上移，不受这里影响。
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: const Text('标注'),
+      appBar: AppAppBar(
+        title: '标注',
+        height: appBarHeightOf(context),
         leading: AppBackButton(onPressed: context.pop),
         actions: [
-          _AnnotateAction(
+          AppBarActionButton(
             tooltip: '上一步 (Ctrl+Z)',
             icon: LineIcon.undo,
             onPressed:
@@ -73,7 +74,7 @@ class AnnotatePage extends ConsumerWidget {
                       .undo
                 : null,
           ),
-          _AnnotateAction(
+          AppBarActionButton(
             tooltip: '下一步 (Ctrl+Shift+Z)',
             icon: LineIcon.redo,
             onPressed:
@@ -85,7 +86,7 @@ class AnnotatePage extends ConsumerWidget {
                       .redo
                 : null,
           ),
-          _AnnotateAction(
+          AppBarActionButton(
             tooltip: '删除',
             icon: LineIcon.trash,
             onPressed: state.selectedAnnotation == null
@@ -94,7 +95,7 @@ class AnnotatePage extends ConsumerWidget {
                       .read(editorControllerProvider(_annotateFeature).notifier)
                       .removeAnnotation(state.selectedAnnotation!),
           ),
-          _AnnotateAction(
+          AppBarActionButton(
             tooltip: '清空',
             icon: LineIcon.clear,
             onPressed: state.annotations.isEmpty
@@ -124,35 +125,6 @@ class AnnotatePage extends ConsumerWidget {
   }
 }
 
-/// 顶栏图标按钮：32×32 紧凑排布（设计稿标注页 .appbar .act）。
-class _AnnotateAction extends StatelessWidget {
-  const _AnnotateAction({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final LineIcon icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-      icon: LineDraw(
-        icon,
-        size: 22,
-        color: enabled ? AppTokens.ink2 : AppTokens.ink4,
-      ),
-    );
-  }
-}
-
 class _EmptyView extends StatelessWidget {
   const _EmptyView({required this.onPick});
   final VoidCallback onPick;
@@ -172,6 +144,129 @@ class _EmptyView extends StatelessWidget {
   }
 }
 
+/// 标注工具 chips：阔直板单行横向滑动，宽屏分栏换行全展示（设计稿 .chips）。
+class _AnnotateToolChips extends StatelessWidget {
+  const _AnnotateToolChips({required this.selected, required this.onSelected});
+
+  final _Tool? selected;
+  final void Function(_Tool tool, bool selected) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideEditorLayout(context);
+    Widget chip(_Tool tool) => AppChoiceChip(
+      label: tool.label,
+      icon: tool.icon,
+      dense: true,
+      selected: selected == tool,
+      onSelected: (on) => onSelected(tool, on),
+    );
+    final tools = _Tool.values.where((t) => t != _Tool.select).toList();
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [for (final tool in tools) chip(tool)],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.hardEdge,
+        padding: const EdgeInsets.only(top: 2, right: 6, bottom: 7),
+        child: Row(
+          children: [
+            for (final tool in tools)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: chip(tool),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 视图适配条（设计稿 .annotate-tools）：
+/// 宽屏缩放提示在上方、分段占满面板内容宽；阔直板单行横向排布。
+class _AnnotateViewBar extends StatelessWidget {
+  const _AnnotateViewBar({
+    required this.selected,
+    required this.hint,
+    this.onChanged,
+  });
+
+  final _FitMode selected;
+  final String hint;
+  final ValueChanged<_FitMode>? onChanged;
+
+  static const _label = Text(
+    '视图',
+    style: TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight(580),
+      color: AppTokens.ink2,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideEditorLayout(context);
+    final segmented = AppSegmented<_FitMode>(
+      segments: [for (final m in _FitMode.values) (value: m, label: m.label)],
+      selected: selected,
+      onChanged: onChanged,
+      dense: true,
+    );
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              hint,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: AppTokens.ink4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                _label,
+                const SizedBox(width: 9),
+                Expanded(child: segmented),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        children: [
+          _label,
+          const SizedBox(width: 9),
+          SizedBox(width: 118, child: segmented),
+          const Spacer(),
+          Text(
+            hint,
+            style: const TextStyle(fontSize: 11, color: AppTokens.ink4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 空态面板：控件按正常样式渲染，点按由外层 PickBlockTap 统一 toast 拦截。
 class _DisabledPanel extends StatelessWidget {
   const _DisabledPanel();
@@ -183,54 +278,9 @@ class _DisabledPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
-            child: Row(
-              children: [
-                for (final tool in _Tool.values.where((t) => t != _Tool.select))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: AppChoiceChip(
-                      label: tool.label,
-                      icon: tool.icon,
-                      selected: false,
-                      onSelected: (_) {},
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppTokens.spaceSm),
-          Row(
-            children: [
-              const Text(
-                '视图',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight(580),
-                  color: AppTokens.ink2,
-                ),
-              ),
-              const SizedBox(width: 9),
-              SizedBox(
-                width: 128,
-                child: AppSegmented<_FitMode>(
-                  segments: [
-                    for (final m in _FitMode.values) (value: m, label: m.label),
-                  ],
-                  selected: _FitMode.contain,
-                ),
-              ),
-              const Spacer(),
-              const Text(
-                '双指/滚轮缩放',
-                style: TextStyle(fontSize: 11, color: AppTokens.ink3),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.spaceSm),
+          _AnnotateToolChips(selected: null, onSelected: (_, _) {}),
+          const _AnnotateViewBar(selected: _FitMode.contain, hint: '双指/滚轮缩放'),
+          const SizedBox(height: 10),
           Row(
             children: [
               const LineDraw(
@@ -1191,9 +1241,8 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildToolbar(),
-            const SizedBox(height: AppTokens.spaceSm),
             _buildViewBar(),
-            const SizedBox(height: AppTokens.spaceSm),
+            const SizedBox(height: 10),
             _buildBlurBar(),
             const _PropertyBar(),
           ],
@@ -1222,33 +1271,10 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   /// 视图适配条（设计稿 .annotate-tools）：长图在「宽」模式下按视口宽度铺满、
   /// 可上下拖动；「适应」模式把整图塞进视口。切换即重置缩放/平移。
   Widget _buildViewBar() {
-    return Row(
-      children: [
-        const Text(
-          '视图',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight(580),
-            color: AppTokens.ink2,
-          ),
-        ),
-        const SizedBox(width: 9),
-        SizedBox(
-          width: 128,
-          child: AppSegmented<_FitMode>(
-            segments: [
-              for (final m in _FitMode.values) (value: m, label: m.label),
-            ],
-            selected: _fitMode,
-            onChanged: (m) => _setFitMode(m),
-          ),
-        ),
-        const Spacer(),
-        Text(
-          _fitMode == _FitMode.width ? '上下拖动查看' : '双指/滚轮缩放',
-          style: const TextStyle(fontSize: 11, color: AppTokens.ink3),
-        ),
-      ],
+    return _AnnotateViewBar(
+      selected: _fitMode,
+      hint: _fitMode == _FitMode.width ? '上下拖动查看' : '双指/滚轮缩放',
+      onChanged: (m) => _setFitMode(m),
     );
   }
 
@@ -1317,89 +1343,85 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   }
 
   Widget _buildToolbar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.hardEdge,
-      padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
-      child: Row(
-        children: [
-          // select 是「无工具激活」的内部态，不给独立按钮：
-          // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
-          for (final tool in _Tool.values.where((t) => t != _Tool.select))
-            Padding(
-              padding: const EdgeInsets.only(right: 7),
-              child: AppChoiceChip(
-                label: tool.label,
-                icon: tool.icon,
-                selected: _tool == tool,
-                // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
-                onSelected: (selected) =>
-                    setState(() => _tool = selected ? tool : _Tool.select),
-              ),
-            ),
-        ],
-      ),
+    // select 是「无工具激活」的内部态，不给独立按钮：
+    // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
+    return _AnnotateToolChips(
+      selected: _tool,
+      onSelected: (tool, on) =>
+          setState(() => _tool = on ? tool : _Tool.select),
     );
   }
 
   Widget _buildCanvas() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final box = Size(constraints.maxWidth, constraints.maxHeight);
-        if (box.isEmpty) return const SizedBox.shrink();
-        return Focus(
-          key: const ValueKey('annotateCanvas'),
-          focusNode: _canvasFocus,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: Semantics(
-            container: true,
-            label: '标注画布',
-            value: '${_annotations.length} 条标注，当前工具 ${_tool.label}',
-            hint: '双指或滚轮缩放，按住空格拖动平移视图',
-            child: Listener(
-              onPointerSignal: (e) => _onPointerSignal(e, box),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: (d) => _onScaleStart(d, box),
-                onScaleUpdate: (d) => _onScaleUpdate(d, box),
-                onScaleEnd: (d) => _onScaleEnd(d, box),
-                child: ClipRect(
-                  child: Stack(
-                    children: [
-                      Transform(
-                        transform: _viewMatrix(box),
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              left: _origin(box).dx,
-                              top: _origin(box).dy,
-                              width: _fitSize(box).width,
-                              height: _fitSize(box).height,
-                              // 整图模糊实时预览：仅糊底图，标注层在其上保持清晰，
-                              // 与导出时「先模糊后叠标注」的顺序一致。
-                              child: _blurredPreview(widget.state.blur),
-                            ),
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _AnnotationPainter(
-                                    annotations: _annotations,
-                                    draft: _draft,
-                                    selected: _selected,
-                                    source: _source,
-                                    fit: _fitSize(box),
-                                    origin: _origin(box),
-                                    scale: _scale,
-                                    previewPixels: _previewPixels,
+        final outer = Size(constraints.maxWidth, constraints.maxHeight);
+        if (outer.isEmpty) return const SizedBox.shrink();
+        // 画布视口限制在设计稿 .image-frame 尺寸内并居中
+        final limit = resizePreviewMaxSize(context);
+        final box = Size(
+          math.min(outer.width, limit.width),
+          math.min(outer.height, limit.height),
+        );
+        return Center(
+          child: SizedBox(
+            width: box.width,
+            height: box.height,
+            child: Focus(
+              key: const ValueKey('annotateCanvas'),
+              focusNode: _canvasFocus,
+              autofocus: true,
+              onKeyEvent: _onKey,
+              child: Semantics(
+                container: true,
+                label: '标注画布',
+                value: '${_annotations.length} 条标注，当前工具 ${_tool.label}',
+                hint: '双指或滚轮缩放，按住空格拖动平移视图',
+                child: Listener(
+                  onPointerSignal: (e) => _onPointerSignal(e, box),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onScaleStart: (d) => _onScaleStart(d, box),
+                    onScaleUpdate: (d) => _onScaleUpdate(d, box),
+                    onScaleEnd: (d) => _onScaleEnd(d, box),
+                    child: ClipRect(
+                      child: Stack(
+                        children: [
+                          Transform(
+                            transform: _viewMatrix(box),
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  left: _origin(box).dx,
+                                  top: _origin(box).dy,
+                                  width: _fitSize(box).width,
+                                  height: _fitSize(box).height,
+                                  // 整图模糊实时预览：仅糊底图，标注层在其上保持清晰，
+                                  // 与导出时「先模糊后叠标注」的顺序一致。
+                                  child: _blurredPreview(widget.state.blur),
+                                ),
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _AnnotationPainter(
+                                        annotations: _annotations,
+                                        draft: _draft,
+                                        selected: _selected,
+                                        source: _source,
+                                        fit: _fitSize(box),
+                                        origin: _origin(box),
+                                        scale: _scale,
+                                        previewPixels: _previewPixels,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

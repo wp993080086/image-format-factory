@@ -33,8 +33,9 @@ class CropPage extends ConsumerWidget {
         .read(editorControllerProvider(EditorFeature.crop).notifier)
         .pickAndLoad();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('裁剪'),
+      appBar: AppAppBar(
+        title: '裁剪',
+        height: appBarHeightOf(context),
         leading: AppBackButton(onPressed: context.pop),
       ),
       body: AppScreen(
@@ -93,6 +94,9 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   /// 最近一次布局得到的画布尺寸，供手势/键盘换算使用。
   Size _box = Size.zero;
   Size _lastLayoutBox = Size.zero;
+
+  /// 图片显示框上限（设计稿 .image-frame，按形态区分）；未知时暂不限制。
+  Size _frameLimit = Size.infinite;
 
   _DragMode _mode = _DragMode.none;
   CropHandle? _handle;
@@ -214,10 +218,10 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   Offset _toCanvas(Offset local, Size box) =>
       MatrixUtils.transformPoint(Matrix4.inverted(_viewMatrix(box)), local);
 
-  /// 图片可用区域：外层容器扣掉四周留白。
+  /// 图片可用区域：外层容器扣掉四周留白，并限制在形态图片框内。
   Size _imageBox(Size outer) {
-    final w = outer.width - 2 * _canvasPadding;
-    final h = outer.height - 2 * _canvasPadding;
+    final w = math.min(outer.width - 2 * _canvasPadding, _frameLimit.width);
+    final h = math.min(outer.height - 2 * _canvasPadding, _frameLimit.height);
     return Size(w > 0 ? w : 0, h > 0 ? h : 0);
   }
 
@@ -586,6 +590,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
         final box = Size(constraints.maxWidth, constraints.maxHeight);
         if (box.isEmpty) return const SizedBox.shrink();
         final theme = Theme.of(context);
+        _frameLimit = resizePreviewMaxSize(context);
         _box = box;
         final fit = _fitSize(source, box);
         final imageBox = _imageBox(box);
@@ -644,8 +649,8 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                   // 用 ClipRect 而非 ClipPath，避免拖拽时每帧额外创建裁剪图层。
                   clipper: _InnerRectClipper(
                     Rect.fromLTWH(
-                      _canvasPadding,
-                      _canvasPadding,
+                      origin.dx,
+                      origin.dy,
                       imageBox.width,
                       imageBox.height,
                     ),
@@ -763,9 +768,10 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     );
   }
 
-  /// 工具面板（设计稿 .shot-panel）：形状 seg + 比例 chips + 选区输入行。
+  /// 工具面板（设计稿 .stack-panel / .panel-scroll）：形状 seg + 比例 chips + 选区输入行。
   Widget _buildPanel(CropSelection selection) {
     final state = widget.state;
+    final wide = isWideEditorLayout(context);
 
     return AppPanel(
       child: Column(
@@ -773,13 +779,14 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 150,
+            width: wide ? double.infinity : 150,
             child: AppSegmented<CropShape>(
               segments: [
                 for (final shape in CropShape.values)
                   (value: shape, label: shape.label),
               ],
               selected: state.cropShape,
+              dense: true,
               onChanged: (shape) {
                 _controller.updateCropShape(shape);
                 _applyFrameRatio(
@@ -791,29 +798,14 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
             ),
           ),
           const SizedBox(height: 11),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
-            child: Row(
-              children: [
-                for (final aspect in CropAspect.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: _AspectChip(
-                      aspect: aspect,
-                      selected: state.cropAspect == aspect,
-                      enabled: aspect.allowedFor(state.cropShape),
-                      onTap: () {
-                        _controller.updateCropAspect(aspect);
-                        _applyFrameRatio(aspect.ratio, _box);
-                      },
-                    ),
-                  ),
-              ],
-            ),
+          _AspectChips(
+            selected: state.cropAspect,
+            isEnabled: (aspect) => aspect.allowedFor(state.cropShape),
+            onSelected: (aspect) {
+              _controller.updateCropAspect(aspect);
+              _applyFrameRatio(aspect.ratio, _box);
+            },
           ),
-          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -855,6 +847,11 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                 message: '还原为整图',
                 child: IconButton(
                   onPressed: _resetCropAndFrame,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   icon: const LineDraw(
                     LineIcon.reset,
                     size: 22,
@@ -889,6 +886,54 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   }
 }
 
+/// 比例 chips：阔直板单行横向滑动，宽屏分栏改为换行全展示（设计稿 .chips）。
+class _AspectChips extends StatelessWidget {
+  const _AspectChips({
+    required this.selected,
+    required this.onSelected,
+    this.isEnabled,
+  });
+
+  final CropAspect selected;
+  final ValueChanged<CropAspect> onSelected;
+  final bool Function(CropAspect)? isEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideEditorLayout(context);
+    Widget chip(CropAspect aspect) => _AspectChip(
+      aspect: aspect,
+      selected: selected == aspect,
+      enabled: isEnabled?.call(aspect) ?? true,
+      onTap: () => onSelected(aspect),
+    );
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [for (final a in CropAspect.values) chip(a)],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.hardEdge,
+        padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
+        child: Row(
+          children: [
+            for (final a in CropAspect.values)
+              Padding(padding: const EdgeInsets.only(right: 7), child: chip(a)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 比例预设按钮；圆形下非 1:1 置灰（PRD 二.2 合法性矩阵）。
 class _AspectChip extends StatelessWidget {
   const _AspectChip({
@@ -907,6 +952,7 @@ class _AspectChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final chip = AppChoiceChip(
       label: aspect.label,
+      dense: true,
       selected: selected,
       onSelected: enabled ? (_) => onTap() : null,
     );
@@ -1032,13 +1078,14 @@ class _DisabledPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wide = isWideEditorLayout(context);
     return AppPanel(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 150,
+            width: wide ? double.infinity : 150,
             child: AppSegmented<CropShape>(
               segments: [
                 for (final shape in CropShape.values)
@@ -1046,28 +1093,11 @@ class _DisabledPanel extends StatelessWidget {
               ],
               selected: CropShape.rectangle,
               bordered: true,
+              dense: true,
             ),
           ),
           const SizedBox(height: 11),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
-            child: Row(
-              children: [
-                for (final aspect in CropAspect.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: AppChoiceChip(
-                      label: aspect.label,
-                      selected: aspect == CropAspect.free,
-                      onSelected: (_) {},
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
+          _AspectChips(selected: CropAspect.free, onSelected: (_) {}),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -1095,6 +1125,11 @@ class _DisabledPanel extends StatelessWidget {
               const SizedBox(width: AppTokens.spaceSm),
               IconButton(
                 onPressed: () {},
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
                 icon: const LineDraw(
                   LineIcon.reset,
                   size: 22,

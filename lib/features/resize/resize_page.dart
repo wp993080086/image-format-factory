@@ -30,8 +30,9 @@ class ResizePage extends ConsumerWidget {
         .read(editorControllerProvider(EditorFeature.resize).notifier)
         .pickAndLoad();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('尺寸与比例'),
+      appBar: AppAppBar(
+        title: '尺寸与比例',
+        height: appBarHeightOf(context),
         leading: const AppBackButton(),
       ),
       body: AppScreen(
@@ -194,13 +195,16 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
 
   Widget _buildPreview(ResizeTarget target) {
     final aspect = (target.width / target.height).clamp(0.05, 20.0);
+    final maxBox = resizePreviewMaxSize(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 设计稿 .center-photo：照片宽约为画布宽的 70%（270/390），不铺满
-        var width = constraints.maxWidth * 0.7;
-        if (width / aspect > constraints.maxHeight) {
-          width = constraints.maxHeight * aspect;
-        }
+        // 设计稿 .image-frame：按形态限定最大预览框，目标比例在其中 contain 居中
+        final maxW = math.min(maxBox.width, constraints.maxWidth - 32);
+        final maxH = math.min(maxBox.height, constraints.maxHeight - 32);
+        if (maxW <= 0 || maxH <= 0) return const SizedBox.shrink();
+        var width = maxW;
+        if (width / aspect > maxH) width = maxH * aspect;
+        if (width > maxW) width = maxW;
         return Center(
           child: SizedBox(
             width: math.max(0, width),
@@ -322,6 +326,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
             selected: _mode,
             onChanged: _setMode,
             bordered: true,
+            dense: true,
           ),
           const SizedBox(height: 11),
           Text(
@@ -369,11 +374,16 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                   onUnfocused: _apply,
                 ),
               ),
-              const SizedBox(width: AppTokens.spaceXs),
+              const SizedBox(width: AppTokens.spaceSm),
               Tooltip(
                 message: _lockRatio ? '已锁定宽高比' : '锁定宽高比',
                 child: IconButton(
                   onPressed: _toggleLock,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   icon: LineDraw(
                     LineIcon.link,
                     size: 22,
@@ -381,6 +391,7 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                   ),
                 ),
               ),
+              const SizedBox(width: AppTokens.spaceSm),
               Tooltip(
                 message: cropped ? '还原为裁剪尺寸' : '还原原始尺寸',
                 child: IconButton(
@@ -388,6 +399,11 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                     _controller.resetResize();
                     _syncFields(base.width, base.height, force: true);
                   },
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   icon: const LineDraw(
                     LineIcon.reset,
                     size: 22,
@@ -520,6 +536,7 @@ class _DisabledPanel extends StatelessWidget {
             ],
             selected: ResizeMode.stretch,
             bordered: true,
+            dense: true,
           ),
           const SizedBox(height: 11),
           const Text(
@@ -555,17 +572,28 @@ class _DisabledPanel extends StatelessWidget {
                   initialValue: '0',
                 ),
               ),
-              const SizedBox(width: AppTokens.spaceXs),
+              const SizedBox(width: AppTokens.spaceSm),
               IconButton(
                 onPressed: () {},
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
                 icon: const LineDraw(
                   LineIcon.link,
                   size: 22,
                   color: AppTokens.ink2,
                 ),
               ),
+              const SizedBox(width: AppTokens.spaceSm),
               IconButton(
                 onPressed: () {},
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
                 icon: const LineDraw(
                   LineIcon.reset,
                   size: 22,
