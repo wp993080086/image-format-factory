@@ -15,6 +15,7 @@ import '../../core/image/image_header_probe.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import '../../ui/responsive.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -91,6 +92,7 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
 
   /// 最近一次布局得到的画布尺寸，供手势/键盘换算使用。
   Size _box = Size.zero;
+  Size _lastLayoutBox = Size.zero;
 
   _DragMode _mode = _DragMode.none;
   CropHandle? _handle;
@@ -568,13 +570,12 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
       if (crop != null) _syncSizeFields(crop);
     });
 
-    // 设计稿（crop.html 状态 B）：画布全宽 + 白色工具面板 + 页底色页脚
-    return Column(
-      children: [
-        Expanded(child: _buildCanvas(selection)),
-        _buildPanel(selection),
-        _buildFooter(selection),
-      ],
+    // 设计稿（crop.html 状态 B）：画布全宽 + 白色工具面板 + 页底色页脚；
+    // 折叠展开 / 宽屏改为左右分栏
+    return AppEditorLayout(
+      canvas: _buildCanvas(selection),
+      panel: _buildPanel(selection),
+      footer: _buildFooter(selection),
     );
   }
 
@@ -590,9 +591,23 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
         final imageBox = _imageBox(box);
         final origin = _imageDisplayOrigin(box);
         final area = selection.toArea();
-        if (!_frameInitialized && !fit.isEmpty) {
-          _frameSize = fit;
-          _frameInitialized = true;
+        if (!fit.isEmpty) {
+          if (!_frameInitialized) {
+            _frameSize = fit;
+            _frameInitialized = true;
+          } else if (_lastLayoutBox != Size.zero &&
+              (_lastLayoutBox.width - box.width).abs() > 24) {
+            // 折叠态切换导致画布尺寸变化：按已保存的原图选区重算固定框，
+            // 保持选区语义与编辑状态，视图复位。
+            _scale = 1;
+            _offset = Offset.zero;
+            _frameSize = Size(
+              (selection.width * fit.width / source.width).clamp(12.0, fit.width),
+              (selection.height * fit.height / source.height)
+                  .clamp(12.0, fit.height),
+            );
+          }
+          _lastLayoutBox = box;
         }
         final frame = _frameRect(box);
         // 压暗只作用于图片自身（选区外的图片部分），画布背景保持纯白
@@ -791,24 +806,21 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
             ],
           ),
           const SizedBox(height: 11),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final aspect in CropAspect.values) ...[
-                  _AspectChip(
-                    aspect: aspect,
-                    selected: state.cropAspect == aspect,
-                    enabled: aspect.allowedFor(state.cropShape),
-                    onTap: () {
-                      _controller.updateCropAspect(aspect);
-                      _applyFrameRatio(aspect.ratio, _box);
-                    },
-                  ),
-                  const SizedBox(width: 7),
-                ],
-              ],
-            ),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final aspect in CropAspect.values)
+                _AspectChip(
+                  aspect: aspect,
+                  selected: state.cropAspect == aspect,
+                  enabled: aspect.allowedFor(state.cropShape),
+                  onTap: () {
+                    _controller.updateCropAspect(aspect);
+                    _applyFrameRatio(aspect.ratio, _box);
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           Row(
@@ -1018,21 +1030,17 @@ class _EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: Container(
-            color: AppTokens.pageBg,
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-            alignment: Alignment.center,
-            // 圆角虚线框：无底色，撑满画布留白区，与编辑态图片区域等大，
-            // 中央加号 + 引导文案
-            child: AppPickEmpty(message: '选择一张图片开始裁剪', onTap: onPick),
-          ),
-        ),
-        const PickBlockTap(child: _DisabledPanel()),
-        PickBlockTap(child: AppFooterBar(onExport: () {})),
-      ],
+    return AppEditorLayout(
+      canvas: Container(
+        color: AppTokens.pageBg,
+        padding: const EdgeInsets.all(AppTokens.spaceLg),
+        alignment: Alignment.center,
+        // 圆角虚线框：无底色，撑满画布留白区，与编辑态图片区域等大，
+        // 中央加号 + 引导文案
+        child: AppPickEmpty(message: '选择一张图片开始裁剪', onTap: onPick),
+      ),
+      panel: const PickBlockTap(child: _DisabledPanel()),
+      footer: PickBlockTap(child: AppFooterBar(onExport: () {})),
     );
   }
 }
@@ -1074,20 +1082,17 @@ class _DisabledPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 11),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final aspect in CropAspect.values) ...[
-                  AppChoiceChip(
-                    label: aspect.label,
-                    selected: aspect == CropAspect.free,
-                    onSelected: (_) {},
-                  ),
-                  const SizedBox(width: 7),
-                ],
-              ],
-            ),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final aspect in CropAspect.values)
+                AppChoiceChip(
+                  label: aspect.label,
+                  selected: aspect == CropAspect.free,
+                  onSelected: (_) {},
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           Row(

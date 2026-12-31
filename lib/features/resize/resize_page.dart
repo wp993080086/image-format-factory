@@ -12,6 +12,7 @@ import '../../core/image/resize_geometry.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import '../../ui/responsive.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -183,13 +184,11 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
   @override
   Widget build(BuildContext context) {
     final target = _target;
-    // 设计稿（resize.html 状态 B）：画布 + 工具面板 + 页脚
-    return Column(
-      children: [
-        Expanded(child: _buildPreview(target)),
-        _buildPanel(target),
-        _buildFooter(),
-      ],
+    // 设计稿（resize.html 状态 B）：画布 + 工具面板 + 页脚；宽屏左右分栏
+    return AppEditorLayout(
+      canvas: _buildPreview(target),
+      panel: _buildPanel(target),
+      footer: _buildFooter(),
     );
   }
 
@@ -506,21 +505,17 @@ class _EmptyView extends StatelessWidget {
   Widget build(BuildContext context) {
     // 设计稿（resize.html 状态 A）：画布居中正方形虚线选图框 + 参数面板 + 导出。
     // 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
-    return Column(
-      children: [
-        Expanded(
-          child: Container(
-            color: AppTokens.pageBg,
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-            alignment: Alignment.center,
-            // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
-            // 中央加号 + 引导文案
-            child: AppPickEmpty(message: '选择一张图片调整尺寸', onTap: onPick),
-          ),
-        ),
-        const PickBlockTap(child: _DisabledPanel()),
-        PickBlockTap(child: AppFooterBar(onExport: () {})),
-      ],
+    return AppEditorLayout(
+      canvas: Container(
+        color: AppTokens.pageBg,
+        padding: const EdgeInsets.all(AppTokens.spaceLg),
+        alignment: Alignment.center,
+        // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
+        // 中央加号 + 引导文案
+        child: AppPickEmpty(message: '选择一张图片调整尺寸', onTap: onPick),
+      ),
+      panel: const PickBlockTap(child: _DisabledPanel()),
+      footer: PickBlockTap(child: AppFooterBar(onExport: () {})),
     );
   }
 }

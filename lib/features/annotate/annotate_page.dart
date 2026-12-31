@@ -15,6 +15,7 @@ import '../../core/image/image_header_probe.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import '../../ui/responsive.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_state.dart';
 
@@ -131,21 +132,17 @@ class _EmptyView extends StatelessWidget {
   Widget build(BuildContext context) {
     // 设计稿（annotate.html 状态 A）：画布居中正方形虚线选图框 + 工具面板 + 导出。
     // 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
-    return Column(
-      children: [
-        Expanded(
-          child: Container(
-            color: AppTokens.pageBg,
-            padding: const EdgeInsets.all(AppTokens.spaceLg),
-            alignment: Alignment.center,
-            // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
-            // 中央加号 + 引导文案
-            child: AppPickEmpty(message: '选择一张图片开始标注', onTap: onPick),
-          ),
-        ),
-        const PickBlockTap(child: _DisabledPanel()),
-        PickBlockTap(child: AppFooterBar(onExport: () {})),
-      ],
+    return AppEditorLayout(
+      canvas: Container(
+        color: AppTokens.pageBg,
+        padding: const EdgeInsets.all(AppTokens.spaceLg),
+        alignment: Alignment.center,
+        // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
+        // 中央加号 + 引导文案
+        child: AppPickEmpty(message: '选择一张图片开始标注', onTap: onPick),
+      ),
+      panel: const PickBlockTap(child: _DisabledPanel()),
+      footer: PickBlockTap(child: AppFooterBar(onExport: () {})),
     );
   }
 }
@@ -162,22 +159,18 @@ class _DisabledPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final tool in _Tool.values.where((t) => t != _Tool.select))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: AppChoiceChip(
-                      label: tool.label,
-                      icon: tool.icon,
-                      selected: false,
-                      onSelected: (_) {},
-                    ),
-                  ),
-              ],
-            ),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final tool in _Tool.values.where((t) => t != _Tool.select))
+                AppChoiceChip(
+                  label: tool.label,
+                  icon: tool.icon,
+                  selected: false,
+                  onSelected: (_) {},
+                ),
+            ],
           ),
           const SizedBox(height: AppTokens.spaceSm),
           Row(
@@ -584,12 +577,24 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     final threshold = _handleHitRadius / _scale;
     final selected = _selected;
 
-    // 先测选中项的手柄
+    // 先测选中项的手柄；小字号文字框的命中半径需随框收小，
+    // 否则四角手柄会罩住整个文字本体，轻点无法弹出编辑窗。
+    double handleThreshold(Annotation a) {
+      if (a.type != AnnotationType.text) return threshold;
+      final r = _originRect(a);
+      final adaptive = math.max(
+        6.0,
+        math.min(r.width, r.height) * 0.35,
+      );
+      return math.min(_handleHitRadius, adaptive) / _scale;
+    }
+
     if (selected != null && selected < _annotations.length) {
       final a = _annotations[selected];
+      final limit = handleThreshold(a);
       for (final h in _handles(a)) {
         final hp = _canvasPoint(h.pos.dx, h.pos.dy, box);
-        if ((canvas - hp).distance <= threshold) {
+        if ((canvas - hp).distance <= limit) {
           return (mode: _Mode.handle, handle: h.key, index: selected);
         }
       }
@@ -891,10 +896,10 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
         if (base == null || idx == null) return;
         // 拖动整体平移：保留溢出量，由 controller 的 clampToBounds 把整框推回图内，
         // 端点与手柄球都完整保留，不会只裁掉越界的半截。
-        final now = rawNow;
+        final now = _boundOrigin(rawNow);
         final dx = (now.dx - _startOrigin.dx).round();
         final dy = (now.dy - _startOrigin.dy).round();
-        if (_textTapCandidate != null && (dx != 0 || dy != 0)) {
+        if (_textTapCandidate != null && (dx.abs() >= 2 || dy.abs() >= 2)) {
           // 确认是拖动而非轻点：此时才压历史，保证一次拖动一次撤销
           _controller.beginAnnotationGesture();
           _textTapCandidate = null;
@@ -1149,32 +1154,31 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
 
   @override
   Widget build(BuildContext context) {
-    // 设计稿（annotate.html 状态 B）：画布在上、工具面板居中、页脚重选+导出。
-    return Column(
-      children: [
-        Expanded(child: _buildCanvas()),
-        AppPanel(
-          grid: true,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildToolbar(),
-              const SizedBox(height: AppTokens.spaceSm),
-              _buildViewBar(),
-              const SizedBox(height: AppTokens.spaceSm),
-              _buildBlurBar(),
-              const _PropertyBar(),
-            ],
-          ),
+    // 设计稿（annotate.html 状态 B）：画布在上、工具面板居中、页脚重选+导出；
+    // 折叠展开 / 宽屏改为左右分栏
+    return AppEditorLayout(
+      canvas: _buildCanvas(),
+      panel: AppPanel(
+        grid: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildToolbar(),
+            const SizedBox(height: AppTokens.spaceSm),
+            _buildViewBar(),
+            const SizedBox(height: AppTokens.spaceSm),
+            _buildBlurBar(),
+            const _PropertyBar(),
+          ],
         ),
-        AppFooterBar(
-          onReselect: () => _confirmReselect(),
-          onExport: widget.state.canEdit
-              ? () => context.push('${AppRoutes.exportPanel}?from=annotate')
-              : null,
-        ),
-      ],
+      ),
+      footer: AppFooterBar(
+        onReselect: () => _confirmReselect(),
+        onExport: widget.state.canEdit
+            ? () => context.push('${AppRoutes.exportPanel}?from=annotate')
+            : null,
+      ),
     );
   }
 
@@ -1283,26 +1287,22 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   }
 
   Widget _buildToolbar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          // select 是「无工具激活」的内部态，不给独立按钮：
-          // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
-          for (final tool in _Tool.values.where((t) => t != _Tool.select))
-            Padding(
-              padding: const EdgeInsets.only(right: 7),
-              child: AppChoiceChip(
-                label: tool.label,
-                icon: tool.icon,
-                selected: _tool == tool,
-                // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
-                onSelected: (selected) =>
-                    setState(() => _tool = selected ? tool : _Tool.select),
-              ),
-            ),
-        ],
-      ),
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        // select 是「无工具激活」的内部态，不给独立按钮：
+        // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
+        for (final tool in _Tool.values.where((t) => t != _Tool.select))
+          AppChoiceChip(
+            label: tool.label,
+            icon: tool.icon,
+            selected: _tool == tool,
+            // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
+            onSelected: (selected) =>
+                setState(() => _tool = selected ? tool : _Tool.select),
+          ),
+      ],
     );
   }
 

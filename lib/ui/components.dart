@@ -481,7 +481,7 @@ class AppPanel extends StatelessWidget {
   const AppPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppTokens.spaceMd),
+    this.padding = const EdgeInsets.all(AppTokens.spaceLg),
     this.grid = false,
   });
 
@@ -493,14 +493,16 @@ class AppPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 宽屏侧栏由 AppEditorLayout 统一提供背景、分隔线与内边距，这里直接透传
+    if (isWideEditorLayout(context)) return child;
     return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: appContentMaxWidth(appBreakpointOf(context)),
-            ),
-            child: Container(
-              decoration: const BoxDecoration(
-                color: AppTokens.surface1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: appContentMaxWidth(appBreakpointOf(context)),
+        ),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppTokens.surface1,
             border: Border(top: BorderSide(color: AppTokens.line)),
           ),
           child: Stack(
@@ -1898,7 +1900,8 @@ class AppFooterBar extends StatelessWidget {
     final reselect = onReselect;
     return Container(
       color: AppTokens.pageBg,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      // 左右 16px；底部为安全区 + 16px（SafeArea 在内侧叠加系统安全区）
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: SafeArea(
         top: false,
         child: Center(

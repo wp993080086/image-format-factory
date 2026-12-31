@@ -140,7 +140,7 @@ Future<void> _bootHome(
   WidgetTester tester, {
   ImageDimensions size = const ImageDimensions(4, 4),
   bool hasSemiTransparent = false,
-  Size viewSize = const Size(1000, 1400),
+  Size viewSize = const Size(720, 1400),
   EncodeService? encodeService,
   ExportService? exportService,
   ImportService? importService,
@@ -191,6 +191,15 @@ Future<void> _enterFeature(WidgetTester tester, String entry) async {
   } else {
     await tester.tap(find.text('选择图片'));
   }
+  await tester.pumpAndSettle();
+}
+
+/// 标注工具栏在窄屏/分栏侧边可横向滚动，点击前先滚动到可见。
+Future<void> _tapAnnotateChip(WidgetTester tester, String label) async {
+  final chip = find.widgetWithText(ChoiceChip, label);
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
   await tester.pumpAndSettle();
 }
 
@@ -1109,7 +1118,7 @@ void main() {
 
     // 头像块：单击落一个正方形马赛克。尺寸按屏幕像素反算到原图，
     // 故断言正方形 + 正方形比例，而非写死原图像素（分辨率无关）。
-    await tester.tap(find.widgetWithText(ChoiceChip, '头像块'));
+    await _tapAnnotateChip(tester, '头像块');
     await tester.pumpAndSettle();
     await tester.tapAt(center);
     await tester.pumpAndSettle();
@@ -1126,7 +1135,7 @@ void main() {
 
     // 昵称条：单击落一个横向宽条马赛克（宽显著大于高）。
     // 落点避开上面的头像块，否则命中优先会改为移动头像块。
-    await tester.tap(find.widgetWithText(ChoiceChip, '昵称条'));
+    await _tapAnnotateChip(tester, '昵称条');
     await tester.pumpAndSettle();
     await tester.tapAt(center + const Offset(70, 0));
     await tester.pumpAndSettle();
@@ -1155,7 +1164,7 @@ void main() {
         .read(editorControllerProvider(EditorFeature.annotate))
         .annotations;
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '头像块'));
+    await _tapAnnotateChip(tester, '头像块');
     await tester.pumpAndSettle();
     await tester.tapAt(
       tester.getCenter(find.byKey(const ValueKey('annotateCanvas'))),
@@ -1201,7 +1210,11 @@ void main() {
   });
 
   testWidgets('标注页：选中标注后拖动右下手柄可改变尺寸', (tester) async {
-    await _bootHome(tester, size: const ImageDimensions(512, 512));
+    await _bootHome(
+      tester,
+      size: const ImageDimensions(512, 512),
+      viewSize: const Size(720, 1400),
+    );
     await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
@@ -1216,7 +1229,9 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
     await tester.pumpAndSettle();
     final rect = tester.getRect(find.byKey(const ValueKey('annotateCanvas')));
-    final start = Offset(rect.left + 80, rect.top + 80);
+    final fit = rect.width < rect.height ? rect.width : rect.height;
+    final origin = Offset((rect.width - fit) / 2, (rect.height - fit) / 2);
+    final start = Offset(rect.left + origin.dx + 80, rect.top + origin.dy + 80);
     const dragDelta = Offset(120, 100);
     await tester.dragFrom(start, dragDelta);
     await tester.pumpAndSettle();
@@ -1414,7 +1429,11 @@ void main() {
   });
 
   testWidgets('标注页：轻点文字本体弹编辑窗可改内容，拖动只定位不弹窗', (tester) async {
-    await _bootHome(tester, size: const ImageDimensions(256, 256));
+    await _bootHome(
+      tester,
+      size: const ImageDimensions(256, 256),
+      viewSize: const Size(720, 1400),
+    );
     await _enterFeature(tester, '标注与打码');
     await tester.pumpAndSettle();
 
@@ -1429,7 +1448,15 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '文字'));
     await tester.pumpAndSettle();
     final rect = tester.getRect(find.byKey(const ValueKey('annotateCanvas')));
-    await tester.tapAt(Offset(rect.left + 80, rect.top + 80));
+    final fitAtCreate = rect.width < rect.height ? rect.width : rect.height;
+    final originAtCreate = Offset(
+      (rect.width - fitAtCreate) / 2,
+      (rect.height - fitAtCreate) / 2,
+    );
+    await tester.tapAt(Offset(
+      rect.left + originAtCreate.dx + 80,
+      rect.top + originAtCreate.dy + 80,
+    ));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '昵称');
     await tester.tap(find.widgetWithText(FilledButton, '添加'));
@@ -1547,7 +1574,7 @@ void main() {
         .read(editorControllerProvider(EditorFeature.annotate))
         .annotations;
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '昵称条'));
+    await _tapAnnotateChip(tester, '昵称条');
     await tester.pumpAndSettle();
     final center = tester.getCenter(
       find.byKey(const ValueKey('annotateCanvas')),

@@ -42,11 +42,11 @@ class HomePage extends ConsumerWidget {
       body: AppScreen(
         child: AppContent(
           child: ListView(
-            children: const [
-              EngineAnimation(),
-              SizedBox(height: 16),
-              _FeatureGrid(),
-              _HomeSign(),
+            children: [
+              const EngineAnimation(),
+              const SizedBox(height: 16),
+              const _FeatureGrid(),
+              const _HomeSign(),
             ],
           ),
         ),
@@ -112,10 +112,7 @@ class _FeatureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = switch (appBreakpointOf(context)) {
-      AppBreakpoint.compact => 2,
-      _ => 3,
-    };
+    final columns = homeGridColumns(appBreakpointOf(context));
     return GridView.count(
       crossAxisCount: columns,
       shrinkWrap: true,
