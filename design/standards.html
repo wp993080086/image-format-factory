@@ -112,6 +112,7 @@ tr:last-child td{border:0}
 td code{font-size:12px;color:var(--deep);font-family:var(--mono)}
 .dotc{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:8px;border:1px solid rgba(30,60,72,.1)}
 footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px;font-family:var(--mono);letter-spacing:.5px}
+.card a{color:var(--cyan);font-weight:600;text-decoration:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
 </head>
@@ -146,7 +147,7 @@ footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px;font-
   </section>
 
   <section>
-    <div class="sec-head"><span class="no">03</span><h2>文字层级与字重</h2><span class="desc">冷墨四级文本色 + 四档字重</span></div>
+    <div class="sec-head"><span class="no">03</span><h2>文字层级与字重</h2><span class="desc">冷墨四级文本色 + 连续字重（400–750）</span></div>
     <div class="card">
       <div class="type-row"><div class="sample" style="color:var(--ink-1);font-size:17px;font-weight:600">一级文本 · 页面标题</div><span class="label">font-primary · #193039 · 600/700</span></div>
       <div class="type-row"><div class="sample" style="color:var(--ink-2);font-size:15px">二级文本 · 正文内容</div><span class="label">font-secondary · #3d5863 · 400/500</span></div>
@@ -155,10 +156,11 @@ footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px;font-
       <div class="type-row"><div class="sample" style="color:#fff;background:var(--brand-gradient);padding:6px 14px;border-radius:6px;display:inline-block">反色文本 · 渐变之上</div><span class="label">font-on-brand · 恒白色高对比</span></div>
       <div class="weights" style="margin-top:20px">
         <div class="weight"><b style="font-weight:400">Regular</b><span>400 · 正文</span></div>
-        <div class="weight"><b style="font-weight:500">Medium</b><span>500 · 次要标题</span></div>
-        <div class="weight"><b style="font-weight:600">Semibold</b><span>600 · 标题 / 按钮</span></div>
-        <div class="weight"><b style="font-weight:700">Bold</b><span>700 · 主标题</span></div>
+        <div class="weight"><b style="font-weight:560">Medium</b><span>560 · 次要信息 / 标签</span></div>
+        <div class="weight"><b style="font-weight:640">Semibold</b><span>640 · 标题 / 按钮</span></div>
+        <div class="weight"><b style="font-weight:720">Bold</b><span>720 · 主标题 / 强调</span></div>
       </div>
+      <p class="hint">字重按需在 400–750 间连续取用（如 520 未选中分段、580 视图标签、620 列表主文、650 按钮、680 卡片标题、700 强调、750 主按钮）。</p>
     </div>
   </section>
 
@@ -211,8 +213,8 @@ footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px;font-
       <table>
         <thead><tr><th>规则</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>进入即选图</td><td>功能页默认显示图片区「+」引导空态；底部工具栏正常显示但整体不可用（禁用态）。</td></tr>
-          <tr><td>裁剪空态</td><td>比例不可选、默认「自由」，选区尺寸 0 × 0，不显示裁剪框；选图后恢复完整编辑态。</td></tr>
+          <tr><td>进入即选图</td><td>功能页默认显示图片区「+」引导空态；面板控件保持正常外观，未选图时点击统一 toast 拦截，主操作按钮在静态稿中按禁用态绘制。</td></tr>
+          <tr><td>裁剪空态</td><td>比例与工具正常展示、默认「自由」，不显示裁剪框与选区尺寸读数；选图后恢复完整编辑态。</td></tr>
           <tr><td>数据隔离</td><td>各功能图片互不共用：在 A 功能选的图片不会带入 B 功能，避免误用已编辑内容。</td></tr>
           <tr><td>多次处理</td><td>用户需连续处理时，先导出当前结果，再在下一功能重新导入，形成明确的数据边界。</td></tr>
         </tbody>
@@ -228,7 +230,14 @@ footer{margin-top:56px;text-align:center;color:var(--ink-4);font-size:12px;font-
     </div>
   </section>
 
-  <footer>图片格式工厂 · 设计规范 v2 · 2026-12-09</footer>
+  <section>
+    <div class="sec-head"><span class="no">10</span><h2>鸿蒙多形态适配</h2><span class="desc">窗口宽度决定布局 · 4 种形态 × 8 个页面</span></div>
+    <div class="card">
+      <p class="hint">断点：compact &lt; 600vp · medium 600–960vp · unfolded 960–1400vp · wide ≥ 1400vp。折叠形态分栏按屏幕直接相接，不预留铰链空白带；编辑页宽屏采用左画布 / 右面板，首页与列表页按形态单栏或分列排布。完整规则见 <a href="HarmonyOS/adaptive.html">鸿蒙适配规范</a>，设计稿见 <a href="HarmonyOS/index.html">鸿蒙多形态设计稿</a>。</p>
+    </div>
+  </section>
+
+  <footer>图片格式工厂 · 设计规范 v3 · 2026-12-31</footer>
 </div>
 
 <script>
