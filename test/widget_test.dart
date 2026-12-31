@@ -210,6 +210,21 @@ Finder _field(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
+/// 裁剪画布的无障碍选区描述（设计稿移除可见坐标文本后由它承载选区信息）。
+String _selectionValue(WidgetTester tester) =>
+    tester.getSemantics(find.bySemanticsLabel('裁剪画布')).value;
+
+/// 尺寸页锁宽高比按钮：锁定时文案会变，按两种提示任一匹配。
+Finder _resizeLockButton() => find.byWidgetPredicate(
+  (w) => w is Tooltip && (w.message == '锁定宽高比' || w.message == '已锁定宽高比'),
+);
+
+/// 设置行内的开关（AppSwitchRow 的标题 + AppSwitch）。
+Finder _switchInRow(String title) => find.descendant(
+  of: find.widgetWithText(AppSwitchRow, title),
+  matching: find.byType(AppSwitch),
+);
+
 void main() {
   testWidgets('首页渲染：标题与功能入口可见', (tester) async {
     await _bootHome(tester);
@@ -252,7 +267,7 @@ void main() {
     await _enterFeature(tester, '裁剪');
     expect(find.byType(Image), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(AppBackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('尺寸与比例'));
     await tester.pumpAndSettle();
@@ -287,6 +302,8 @@ void main() {
     expect(encode.calls, baseline, reason: '再点当前 PNG 不应重复计算');
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'JPEG'));
+    // 参数变化走 300ms debounce，固定推进时钟等预估触发
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(encode.calls, baseline + 1, reason: '换成 JPEG 应重算一次');
   });
@@ -340,10 +357,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsOneWidget);
-    expect(find.textContaining('原图 4 × 4'), findsOneWidget);
-    // 系统返回手势已恢复，顶部 BackButton 仍可主动返回。
+    // 设计稿裁剪编辑态：选区默认全选整图，面板以输入框展示选区宽高
+    expect(tester.widget<TextField>(_field('选区宽度')).controller!.text, '4');
+    expect(tester.widget<TextField>(_field('选区高度')).controller!.text, '4');
+    // 系统返回手势已恢复，顶部返回按钮仍可主动返回。
     expect(find.byType(PopScope), findsNothing);
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.byType(AppBackButton), findsOneWidget);
   });
 
   testWidgets('裁剪页：默认全选整图，展示选区坐标与导出入口', (tester) async {
@@ -351,9 +370,9 @@ void main() {
     await _enterFeature(tester, '裁剪');
     await tester.pumpAndSettle();
 
-    // 默认全选：面板右上角显示选区尺寸，下方显示原图坐标
-    expect(find.text('4 × 4'), findsOneWidget);
-    expect(find.textContaining('选区左上角 x 0, y 0'), findsOneWidget);
+    // 默认全选：选区坐标由画布无障碍描述承载，页脚提供重选与导出
+    expect(_selectionValue(tester), contains('选区左上角 x 0, y 0，宽 4，高 4'));
+    expect(find.text('重选'), findsOneWidget);
     expect(find.text('导出'), findsOneWidget);
   });
 
@@ -524,9 +543,10 @@ void main() {
     await tester.tap(find.text('导出'));
     await tester.pumpAndSettle();
 
+    // 从功能页进入导出：顶部卡片展示编辑后的输出尺寸，不提供还原入口
     expect(find.text('输出格式'), findsOneWidget);
-    expect(find.textContaining('已裁剪'), findsOneWidget);
-    expect(find.text('还原整图'), findsOneWidget);
+    expect(find.text('2 × 2 · PNG'), findsOneWidget);
+    expect(find.text('还原整图'), findsNothing);
   });
 
   testWidgets('导出面板：PNG 显示压缩级别与调色板开关', (tester) async {
@@ -536,9 +556,7 @@ void main() {
 
     // 源格式 PNG → 默认目标 PNG，直接显示 PNG 参数（PRD 五.2）
     expect(find.text('压缩级别'), findsOneWidget);
-    final palette = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '调色板压缩（PNG8）'),
-    );
+    final palette = tester.widget<AppSwitch>(_switchInRow('调色板压缩（PNG8）'));
     expect(palette.onChanged, isNotNull);
     expect(find.textContaining('最多 256 色'), findsOneWidget);
     // 体积预估块（PRD 四.7）：首次进入即开始计算
@@ -550,9 +568,7 @@ void main() {
     await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
-    final palette = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '调色板压缩（PNG8）'),
-    );
+    final palette = tester.widget<AppSwitch>(_switchInRow('调色板压缩（PNG8）'));
     expect(palette.onChanged, isNull);
     expect(find.textContaining('源图含半透明像素'), findsOneWidget);
   });
@@ -589,8 +605,9 @@ void main() {
     await _enterFeature(tester, '尺寸与比例');
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('原图 400 × 300'), findsOneWidget);
-    expect(find.textContaining('目标 400 × 300'), findsOneWidget);
+    // 设计稿尺寸编辑态：宽高输入框默认填原图尺寸（不缩放）
+    expect(tester.widget<TextField>(_field('宽（px）')).controller!.text, '400');
+    expect(tester.widget<TextField>(_field('高（px）')).controller!.text, '300');
     expect(find.text('导出'), findsOneWidget);
   });
 
@@ -620,7 +637,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('已达单边放大上限'), findsOneWidget);
-    expect(find.textContaining('目标 1600 × 1200'), findsOneWidget);
+    expect(tester.widget<TextField>(_field('宽（px）')).controller!.text, '1600');
+    expect(tester.widget<TextField>(_field('高（px）')).controller!.text, '1200');
   });
 
   testWidgets('尺寸页：下一步进入导出面板并提示已调整', (tester) async {
@@ -634,9 +652,10 @@ void main() {
     await tester.tap(find.text('导出'));
     await tester.pumpAndSettle();
 
+    // 从功能页进入导出：顶部卡片展示调整后的输出尺寸，不提供还原入口
     expect(find.text('输出格式'), findsOneWidget);
-    expect(find.textContaining('已调整为 200 × 150'), findsOneWidget);
-    expect(find.text('还原原始尺寸'), findsOneWidget);
+    expect(find.text('200 × 150 · PNG'), findsOneWidget);
+    expect(find.text('还原原始尺寸'), findsNothing);
   });
 
   // ---------- S5 快捷键与无障碍（PRD 九.6） ----------
@@ -695,7 +714,7 @@ void main() {
     await tester.enterText(_field('选区高度'), '2');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.textContaining('选区左上角 x 1, y 1'), findsOneWidget);
+    expect(_selectionValue(tester), contains('选区左上角 x 1, y 1'));
 
     // 点画布把键盘焦点从输入框收回到画布
     await tester.tap(find.byKey(const ValueKey('cropCanvas')));
@@ -706,12 +725,12 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pumpAndSettle();
-    expect(find.textContaining('选区左上角 x 2, y 1'), findsOneWidget);
+    expect(_selectionValue(tester), contains('选区左上角 x 2, y 1'));
 
     // 单按方向键：1px 步长
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(find.textContaining('选区左上角 x 2, y 2'), findsOneWidget);
+    expect(_selectionValue(tester), contains('选区左上角 x 2, y 2'));
   });
 
   testWidgets('裁剪页：画布提供无障碍选区描述', (tester) async {
@@ -778,7 +797,7 @@ void main() {
     await tester.enterText(_field('选区高度'), '300');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.textContaining('选区左上角 x 200, y 150'), findsOneWidget);
+    expect(_selectionValue(tester), contains('选区左上角 x 200, y 150'));
 
     // 2) 导出：数据隔离后裁剪会话独立导出（设计规范 08 节），
     //    裁剪参数在同一次编码请求内（PRD 五.6 一次编码）
@@ -835,7 +854,7 @@ void main() {
         tester.widget<TextField>(_field(label)).controller!.text;
 
     final widthField = _field('宽（px）');
-    final lock = find.byIcon(Icons.link);
+    final lock = _resizeLockButton();
 
     // 默认锁定（原图 4:3）：400 → 300
     await tester.enterText(widthField, '200');
@@ -885,7 +904,7 @@ void main() {
         tester.widget<TextField>(_field(label)).controller!.text;
 
     final widthField = _field('宽（px）');
-    final lock = find.byIcon(Icons.link);
+    final lock = _resizeLockButton();
 
     // 解锁后把宽拉到 800，高留在 300（画面严重拉扁）
     await tester.tap(lock);
@@ -1112,9 +1131,7 @@ void main() {
     List<Annotation> anns() => container
         .read(editorControllerProvider(EditorFeature.annotate))
         .annotations;
-    final center = tester.getCenter(
-      find.byKey(const ValueKey('annotateCanvas')),
-    );
+    var center = tester.getCenter(find.byKey(const ValueKey('annotateCanvas')));
 
     // 头像块：单击落一个正方形马赛克。尺寸按屏幕像素反算到原图，
     // 故断言正方形 + 正方形比例，而非写死原图像素（分辨率无关）。
@@ -1127,6 +1144,9 @@ void main() {
     expect(avatar.type, AnnotationType.mosaic, reason: '点按放码落到普通马赛克标注');
     expect(avatar.x2 - avatar.x1, avatar.y2 - avatar.y1, reason: '头像块应为正方形');
 
+    // 落块后属性条出现、画布高度变化；方形图居中，块心仍是画布中心
+    center = tester.getCenter(find.byKey(const ValueKey('annotateCanvas')));
+
     // 关键修复：命中优先——再点同一处命中已有块本体，只移动不新建。
     // 头像块工具保持激活，但点已有块也不再生成第二个块。
     await tester.tapAt(center);
@@ -1137,6 +1157,7 @@ void main() {
     // 落点避开上面的头像块，否则命中优先会改为移动头像块。
     await _tapAnnotateChip(tester, '昵称条');
     await tester.pumpAndSettle();
+    center = tester.getCenter(find.byKey(const ValueKey('annotateCanvas')));
     await tester.tapAt(center + const Offset(70, 0));
     await tester.pumpAndSettle();
     expect(anns().length, 2);
@@ -1249,9 +1270,26 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '矩形'));
     await tester.pumpAndSettle();
 
-    // 右下手柄位于框的右下角屏幕坐标，向外拖 40px 应变大
-    final br = start + dragDelta;
-    await tester.dragFrom(br, const Offset(50, 40));
+    // 右下手柄位于框的右下角。选中后属性条出现、画布高度变化，
+    // 需按当前画布重新换算标注坐标到屏幕坐标。
+    final dragRect = tester.getRect(
+      find.byKey(const ValueKey('annotateCanvas')),
+    );
+    final dragFit = dragRect.width < dragRect.height
+        ? dragRect.width
+        : dragRect.height;
+    final dragOrigin = Offset(
+      (dragRect.width - dragFit) / 2,
+      (dragRect.height - dragFit) / 2,
+    );
+    Offset screen(double x, double y) => Offset(
+      dragRect.left + dragOrigin.dx + x * dragFit / 512,
+      dragRect.top + dragOrigin.dy + y * dragFit / 512,
+    );
+    await tester.dragFrom(
+      screen(before.x2.toDouble(), before.y2.toDouble()),
+      const Offset(50, 40),
+    );
     await tester.pumpAndSettle();
     final after = anns().last;
     expect(after.x2, greaterThan(before.x2), reason: '拖动右下手柄应放大宽度');
@@ -1296,9 +1334,27 @@ void main() {
     final cx = (before.x1 + before.x2) / 2;
     final cy = (before.y1 + before.y2) / 2;
 
+    // 创建后属性条出现、画布高度变化，按当前画布重算屏幕坐标
+    final dragRect = tester.getRect(
+      find.byKey(const ValueKey('annotateCanvas')),
+    );
+    final dragBoxAspect = dragRect.width / dragRect.height;
+    final dragFitW = aspect > dragBoxAspect
+        ? dragRect.width
+        : dragRect.height * aspect;
+    final dragFitH = aspect > dragBoxAspect
+        ? dragRect.width / aspect
+        : dragRect.height;
+    final dragOriginX = dragRect.left + (dragRect.width - dragFitW) / 2;
+    final dragOriginY = dragRect.top + (dragRect.height - dragFitH) / 2;
+    Offset dragScreen(double x, double y) => Offset(
+      dragOriginX + x * dragFitW / 512,
+      dragOriginY + y * dragFitH / 512,
+    );
+
     // 右极点 = (x2, 圆心 y)，向外拖 60 屏幕像素应等比放大
     await tester.dragFrom(
-      screen(before.x2.toDouble(), cy),
+      dragScreen(before.x2.toDouble(), cy),
       const Offset(60, 0),
     );
     await tester.pumpAndSettle();
@@ -1453,10 +1509,12 @@ void main() {
       (rect.width - fitAtCreate) / 2,
       (rect.height - fitAtCreate) / 2,
     );
-    await tester.tapAt(Offset(
-      rect.left + originAtCreate.dx + 80,
-      rect.top + originAtCreate.dy + 80,
-    ));
+    await tester.tapAt(
+      Offset(
+        rect.left + originAtCreate.dx + 80,
+        rect.top + originAtCreate.dy + 80,
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '昵称');
     await tester.tap(find.widgetWithText(FilledButton, '添加'));
@@ -1659,7 +1717,7 @@ void main() {
     await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
 
-    final toggle = find.widgetWithText(SwitchListTile, '导出为动图');
+    final toggle = _switchInRow('导出为动图');
     expect(toggle, findsOneWidget);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -1675,7 +1733,7 @@ void main() {
     await _bootHome(tester);
     await _enterFeature(tester, '格式转换');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(SwitchListTile, '导出为动图'), findsNothing);
+    expect(find.widgetWithText(AppSwitchRow, '导出为动图'), findsNothing);
   });
 
   testWidgets('导出页空态：导出按钮 icon 与文案整体居中', (tester) async {
@@ -1690,7 +1748,9 @@ void main() {
     expect(button, findsOneWidget);
     final icon = find.descendant(
       of: button,
-      matching: find.byWidgetPredicate((w) => w is CustomPaint && w.size == const Size(18, 18)),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.size == const Size(18, 18),
+      ),
     );
     expect(icon, findsOneWidget);
     final btnRect = tester.getRect(button);

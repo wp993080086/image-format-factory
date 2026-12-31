@@ -85,6 +85,14 @@ Future<void> _boot(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
+  // 首页与空态含循环装饰动画，禁用系统动效使 pumpAndSettle 可收敛
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(() {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+  });
+
   // PRD 九.6：系统字号放大至 1.3× 不破版
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
