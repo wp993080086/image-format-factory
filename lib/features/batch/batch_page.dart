@@ -7,6 +7,7 @@ import '../../core/image/watermark.dart';
 import '../../services/file/export_service.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
+import '../../ui/line_icon.dart';
 import '../../ui/responsive.dart';
 import 'batch_controller.dart';
 
@@ -19,7 +20,7 @@ const _positionLabels = <WatermarkPosition, String>{
 };
 
 /// 水印预设色（色块选择）。
-const _watermarkColors = <int>[0xFFFFFFFF, 0xFF000000, 0xFFFF0000, 0xFF2196F3];
+const _watermarkColors = <int>[0xFFFBFCFD, 0xFF000000, 0xFFD05A5A, 0xFF2B8794];
 
 /// 批量任务页（v0.5 / M3）：选多图 → 一次配置 → 批量出图，单图 = N=1。
 class BatchPage extends ConsumerWidget {
@@ -38,7 +39,11 @@ class BatchPage extends ConsumerWidget {
           if (state.stage == BatchStage.running)
             IconButton(
               tooltip: '取消',
-              icon: const Icon(Icons.cancel_outlined),
+              icon: const LineDraw(
+                LineIcon.cancel,
+                size: 22,
+                color: AppTokens.ink2,
+              ),
               onPressed: notifier.cancel,
             ),
         ],
@@ -52,30 +57,30 @@ class BatchPage extends ConsumerWidget {
                 child: ListView(
                   padding: const EdgeInsets.all(AppTokens.spaceLg),
                   children: [
-                      _PickerCard(state: state, notifier: notifier),
-                      const SizedBox(height: AppTokens.spaceLg),
-                      if (state.stage == BatchStage.configuring) ...[
-                        _ConfigCard(config: state.config, notifier: notifier),
-                        // 任一源图含 HDR 增益图时提示：重编码导出只保留 SDR 画面
-                        if (state.items.any((i) => i.hasHdrGainMap)) ...[
-                          const SizedBox(height: AppTokens.spaceMd),
-                          const AppHintBar(text: 'HDR Vivid 不会保留'),
-                        ],
-                        const SizedBox(height: AppTokens.spaceLg),
-                        GradientButton(
-                          onPressed: notifier.run,
-                          child: Text('批量导出（${state.items.length} 张）'),
-                        ),
+                    _PickerCard(state: state, notifier: notifier),
+                    const SizedBox(height: 14),
+                    if (state.stage == BatchStage.configuring) ...[
+                      _ConfigCard(config: state.config, notifier: notifier),
+                      // 任一源图含 HDR 增益图时提示：重编码导出只保留 SDR 画面
+                      if (state.items.any((i) => i.hasHdrGainMap)) ...[
+                        const SizedBox(height: AppTokens.spaceMd),
+                        const AppHintBar(text: 'HDR Vivid 不会保留'),
                       ],
-                      if (state.stage == BatchStage.running) ...[
-                        _ProgressCard(state: state),
-                      ],
-                      if (state.stage == BatchStage.done) ...[
-                        _ResultCard(state: state, notifier: notifier),
-                      ],
+                      const SizedBox(height: 14),
+                      GradientButton(
+                        onPressed: notifier.run,
+                        child: Text('批量导出（${state.items.length} 张）'),
+                      ),
                     ],
-                  ),
+                    if (state.stage == BatchStage.running) ...[
+                      _ProgressCard(state: state),
+                    ],
+                    if (state.stage == BatchStage.done) ...[
+                      _ResultCard(state: state, notifier: notifier),
+                    ],
+                  ],
                 ),
+              ),
       ),
     );
   }
@@ -97,10 +102,14 @@ class _PickerCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   '选择图片',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight(680),
+                    color: AppTokens.ink1,
+                  ),
                 ),
               ),
               const SizedBox(width: AppTokens.spaceSm),
@@ -108,8 +117,12 @@ class _PickerCard extends StatelessWidget {
               if (!isEmpty)
                 GradientButton.icon(
                   onPressed: state.busy ? null : notifier.pickImages,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('继续添加'),
+                  icon: const LineDraw(
+                    LineIcon.batch,
+                    size: 17,
+                    color: Colors.white,
+                  ),
+                  label: const Text('继续添加', style: TextStyle(fontSize: 12.5)),
                   expanded: false,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 15,
@@ -123,7 +136,7 @@ class _PickerCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceXs),
               child: Text(
-                '多图一次配置：格式/调色/水印/标注，可导出动图',
+                '多图一次配置：格式 / 调色 / 水印 / 标注，可导出动图',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: AppTokens.ink3),
@@ -158,12 +171,17 @@ class _PickerCard extends StatelessWidget {
                     '${i.format?.displayName ?? '未知格式'} · '
                     '${_formatBytes(i.sourceBytes.length)}'
                     '${i.animated ? ' · 动图' : ''}',
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
                 divider: true,
                 trailing: state.busy
                     ? null
                     : IconButton(
                         tooltip: '移除 ${i.fileName}',
-                        icon: const Icon(Icons.close_outlined),
+                        icon: const LineDraw(
+                          LineIcon.close,
+                          size: 19,
+                          color: AppTokens.ink3,
+                        ),
                         onPressed: () => notifier.removeItem(i.id),
                       ),
               ),
@@ -186,10 +204,10 @@ class _ConfigCard extends StatelessWidget {
     final exportable = <ImageFormat>[
       ImageFormat.jpeg,
       ImageFormat.png,
-      ImageFormat.webp,
-      ImageFormat.gif,
       ImageFormat.bmp,
+      ImageFormat.webp,
       ImageFormat.tiff,
+      ImageFormat.gif,
     ].where(notifier.canExport).toList();
 
     // 主配置卡：输出格式 / 动图 / 质量 / 目标体积 / 基础调色
@@ -214,10 +232,9 @@ class _ConfigCard extends StatelessWidget {
           if (config.targetFormat == ImageFormat.gif &&
               notifier.hasAnimatedItem &&
               notifier.canExportAnimation)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('导出为动图'),
-              subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
+            AppSwitchRow(
+              title: '导出为动图',
+              subtitle: '保留源 GIF 的帧序与延时；关闭则只导出首帧',
               value: config.exportAnimation,
               onChanged: (on) =>
                   notifier.updateConfig(config.copyWith(exportAnimation: on)),
@@ -237,14 +254,11 @@ class _ConfigCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppTokens.spaceMd),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('按目标体积压缩'),
-            subtitle: Text(
-              config.targetKb == null
-                  ? '关闭：按上方质量导出'
-                  : '目标 ≤ ${config.targetKb} KB（有损格式）',
-            ),
+          AppSwitchRow(
+            title: '按目标体积压缩',
+            subtitle: config.targetKb == null
+                ? '关闭：按上方质量导出'
+                : '目标 ≤ ${config.targetKb} KB（有损格式）',
             value: config.targetKb != null,
             onChanged: (on) => notifier.updateConfig(
               on
@@ -311,7 +325,7 @@ class _ConfigCard extends StatelessWidget {
           ),
           const SizedBox(height: AppTokens.spaceMd),
           Text(
-            '调色/水印/标注的核心算法已就绪，批量统一套用。',
+            '调色 / 水印 / 标注的核心算法已就绪，批量统一套用。',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -321,9 +335,9 @@ class _ConfigCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('文字水印'),
+          AppSwitchRow(
+            title: '文字水印',
+            subtitle: '开启后批量套用统一水印',
             value: config.watermark != null,
             onChanged: (on) => notifier.updateConfig(
               // copyWith 的 watermark 传 null 表示「不改」，需显式 clearWatermark 清除
@@ -334,6 +348,7 @@ class _ConfigCard extends StatelessWidget {
                   : config.copyWith(clearWatermark: true),
             ),
           ),
+          const SizedBox(height: AppTokens.spaceMd),
           if (config.watermark != null) ...[
             AppTextField(
               initialValue: config.watermark!.text,
@@ -429,16 +444,12 @@ class _ConfigCard extends StatelessWidget {
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        configCard,
-        const SizedBox(height: AppTokens.spaceLg),
-        watermarkCard,
-      ],
+      children: [configCard, const SizedBox(height: 14), watermarkCard],
     );
   }
 }
 
-/// 水印颜色色块：圆形色点，选中时外加品牌紫描边。
+/// 水印颜色色块：21px 圆形色点，选中时外加青色描边（设计稿 .color-dots）。
 class _ColorSwatch extends StatelessWidget {
   const _ColorSwatch({
     required this.color,
@@ -452,18 +463,17 @@ class _ColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 固定 32×32 外框：选中描边画在外框上，选中/未选中占位一致，垂直对齐
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 32,
-        height: 32,
-        padding: const EdgeInsets.all(3),
+        width: 28,
+        height: 28,
+        padding: const EdgeInsets.all(2),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? AppTokens.brandPrimary : Colors.transparent,
+            color: selected ? AppTokens.brandCyan : Colors.transparent,
             width: 1.5,
           ),
         ),
@@ -471,7 +481,7 @@ class _ColorSwatch extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            border: Border.all(color: AppTokens.line),
+            border: Border.all(color: const Color(0x4D1E3C48)),
           ),
         ),
       ),
@@ -526,7 +536,7 @@ class _ResultCard extends StatelessWidget {
           const SizedBox(height: AppTokens.spaceSm),
           ...state.results.map(
             (r) => AppListTile(
-              icon: r.isSuccess ? Icons.check_circle : Icons.error_outline,
+              lineIcon: r.isSuccess ? LineIcon.check : LineIcon.alert,
               iconColor: r.isSuccess ? AppTokens.success : AppTokens.danger,
               title: r.item.fileName,
               subtitle: r.isSuccess
@@ -540,7 +550,7 @@ class _ResultCard extends StatelessWidget {
           const SizedBox(height: AppTokens.spaceMd),
           GradientButton.icon(
             onPressed: notifier.reset,
-            icon: const Icon(Icons.add),
+            icon: const LineDraw(LineIcon.plus, size: 17, color: Colors.white),
             label: const Text('处理下一批'),
           ),
         ],
