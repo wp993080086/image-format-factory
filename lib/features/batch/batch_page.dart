@@ -32,18 +32,15 @@ class BatchPage extends ConsumerWidget {
     final notifier = ref.read(batchControllerProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('批量处理'),
+      appBar: AppAppBar(
+        title: '批量处理',
+        height: appBarHeightOf(context),
         leading: const AppBackButton(),
         actions: [
           if (state.stage == BatchStage.running)
-            IconButton(
+            AppBarActionButton(
               tooltip: '取消',
-              icon: const LineDraw(
-                LineIcon.cancel,
-                size: 22,
-                color: AppTokens.ink2,
-              ),
+              icon: LineIcon.cancel,
               onPressed: notifier.cancel,
             ),
         ],
@@ -53,49 +50,195 @@ class BatchPage extends ConsumerWidget {
         padding: EdgeInsets.zero,
         child: state.stage == BatchStage.picking
             ? const AppBusyState(label: '正在读取图片…')
-            : AppContent(
-                child: ListView(
-                  padding: const EdgeInsets.all(AppTokens.spaceLg),
-                  children: [
-                    _PickerCard(state: state, notifier: notifier),
-                    const SizedBox(height: 14),
-                    if (state.stage == BatchStage.configuring) ...[
-                      _ConfigCard(config: state.config, notifier: notifier),
-                      // 任一源图含 HDR 增益图时提示：重编码导出只保留 SDR 画面
-                      if (state.items.any((i) => i.hasHdrGainMap)) ...[
-                        const SizedBox(height: AppTokens.spaceMd),
-                        const AppHintBar(text: 'HDR Vivid 不会保留'),
-                      ],
-                      const SizedBox(height: 14),
-                      GradientButton(
-                        onPressed: notifier.run,
-                        child: Text('批量导出（${state.items.length} 张）'),
-                      ),
-                    ],
-                    if (state.stage == BatchStage.running) ...[
-                      _ProgressCard(state: state),
-                    ],
-                    if (state.stage == BatchStage.done) ...[
-                      _ResultCard(state: state, notifier: notifier),
-                    ],
-                  ],
-                ),
-              ),
+            : _BatchBody(state: state, notifier: notifier),
       ),
     );
   }
 }
 
-class _PickerCard extends StatelessWidget {
-  const _PickerCard({required this.state, required this.notifier});
+/// 批量页主体：宽屏两栏（左图片列表 / 右配置面板），单栏上下滚动。
+class _BatchBody extends StatelessWidget {
+  const _BatchBody({required this.state, required this.notifier});
 
   final BatchState state;
   final BatchController notifier;
 
   @override
   Widget build(BuildContext context) {
-    // 设计稿（batch.html）：空态 = 标题 + 卡内选图区；编辑态 = 标题 + 继续添加 + 列表
-    final isEmpty = state.items.isEmpty;
+    if (isWideEditorLayout(context)) {
+      final footer = _wideFooter();
+      return AppEditorLayout(
+        canvas: _BatchListPane(state: state, notifier: notifier),
+        panel: AppPanel(child: _panelContent(context)),
+        footer: footer ?? const SizedBox.shrink(),
+      );
+    }
+    return _CompactBody(state: state, notifier: notifier);
+  }
+
+  Widget _panelContent(BuildContext context) {
+    switch (state.stage) {
+      case BatchStage.empty:
+        return const _BatchEmptyInfo();
+      case BatchStage.configuring:
+        return _ConfigCard(config: state.config, notifier: notifier);
+      case BatchStage.running:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ProgressCard(state: state),
+            const SizedBox(height: 10),
+            Text(
+              '导出期间请保持应用在前台，完成后可逐张保存到所选位置。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        );
+      case BatchStage.done:
+        return _ResultCard(state: state);
+      case BatchStage.picking:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget? _wideFooter() {
+    switch (state.stage) {
+      case BatchStage.configuring:
+        return AppPanelFooter(
+          child: GradientButton(
+            onPressed: notifier.run,
+            child: Text('批量导出（${state.items.length}张）'),
+          ),
+        );
+      case BatchStage.done:
+        return AppPanelFooter(
+          child: GradientButton(
+            onPressed: notifier.reset,
+            child: const Text('处理下一批'),
+          ),
+        );
+      default:
+        return null;
+    }
+  }
+}
+
+/// 单栏（手机 / 阔直板）批量页：空态选图卡顶部对齐，其余状态整页纵向滚动。
+class _CompactBody extends StatelessWidget {
+  const _CompactBody({required this.state, required this.notifier});
+
+  final BatchState state;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.stage == BatchStage.empty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: _CompactEmptyCard(notifier: notifier),
+          ),
+        ),
+      );
+    }
+    final configurable = state.stage == BatchStage.configuring;
+    final running = state.stage == BatchStage.running;
+    final done = state.stage == BatchStage.done;
+    return SingleChildScrollView(
+      key: const PageStorageKey<String>('batch-scroll'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CompactPickerCard(state: state, notifier: notifier),
+          const SizedBox(height: 14),
+          if (state.items.any((i) => i.hasHdrGainMap)) ...[
+            const AppHintBar(text: 'HDR Vivid 不会保留'),
+            const SizedBox(height: 14),
+          ],
+          if (configurable) ...[
+            _ConfigCard(config: state.config, notifier: notifier),
+            const SizedBox(height: 14),
+            GradientButton(
+              onPressed: notifier.run,
+              child: Text('批量导出（${state.items.length}张）'),
+            ),
+          ],
+          if (running) ...[
+            _ProgressCard(state: state),
+            const SizedBox(height: 8),
+            Text(
+              '导出期间请保持应用在前台，完成后可逐张保存到所选位置。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (done) ...[
+            _ResultCard(state: state),
+            const SizedBox(height: 14),
+            GradientButton(
+              onPressed: notifier.reset,
+              child: const Text('处理下一批'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactEmptyCard extends StatelessWidget {
+  const _CompactEmptyCard({required this.notifier});
+
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '选择图片',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight(680),
+              color: AppTokens.ink1,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 10),
+            child: Text(
+              '多图一次配置：格式 / 调色 / 水印 / 标注，可导出动图',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          AppPickEmpty(
+            message: '选择图片批量处理，长按可选择多张',
+            height: 220,
+            onTap: notifier.pickImages,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单栏已选图片卡：两列缩略卡片网格（仅 1 张占满一行，最多 3 行、卡片内滑动）。
+class _CompactPickerCard extends StatelessWidget {
+  const _CompactPickerCard({required this.state, required this.notifier});
+
+  final BatchState state;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = state.items;
+    final busy = state.busy;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,10 +256,257 @@ class _PickerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppTokens.spaceSm),
-              // 空态按设计稿不放按钮，选图区即入口
-              if (!isEmpty)
+              GradientButton.icon(
+                onPressed: busy ? null : notifier.pickImages,
+                icon: const LineDraw(
+                  LineIcon.batch,
+                  size: 17,
+                  color: Colors.white,
+                ),
+                label: const Text('继续添加', style: TextStyle(fontSize: 12.5)),
+                expanded: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 10,
+                ),
+              ),
+            ],
+          ),
+          if (state.skippedDuplicates > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceSm),
+              child: Text(
+                '已跳过 ${state.skippedDuplicates} 张重复图片',
+                style: const TextStyle(color: AppTokens.brandPrimary),
+              ),
+            ),
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppTokens.line)),
+            ),
+            child: const SectionLabel('已选图片', top: 4, bottom: 11),
+          ),
+          if (items.length == 1)
+            _PhoneThumb(item: items.first, busy: busy, notifier: notifier)
+          else
+            _PhoneThumbs(items: items, busy: busy, notifier: notifier),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhoneThumbs extends StatelessWidget {
+  const _PhoneThumbs({
+    required this.items,
+    required this.busy,
+    required this.notifier,
+  });
+
+  final List<BatchItem> items;
+  final bool busy;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = (items.length + 1) ~/ 2;
+    final height = (rows * 60 + (rows - 1) * 8).clamp(0, 3 * 60 + 2 * 8);
+    return SizedBox(
+      height: height.toDouble(),
+      child: GridView.builder(
+        padding: EdgeInsets.zero,
+        primary: false,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 60,
+        ),
+        itemCount: items.length,
+        itemBuilder: (context, i) =>
+            _PhoneThumb(item: items[i], busy: busy, notifier: notifier),
+      ),
+    );
+  }
+}
+
+class _PhoneThumb extends StatelessWidget {
+  const _PhoneThumb({
+    required this.item,
+    required this.busy,
+    required this.notifier,
+  });
+
+  final BatchItem item;
+  final bool busy;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFDFEFE), Color(0xFFF3F7F9)],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTokens.line),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTokens.surface2,
+                border: Border.all(color: const Color(0x3D2B8794)),
+              ),
+              child: item.previewPng == null
+                  ? const LineDraw(
+                      LineIcon.image,
+                      size: 18,
+                      color: AppTokens.ink4,
+                    )
+                  : Image.memory(
+                      item.previewPng!,
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  item.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _subtitleOf(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppTokens.ink3,
+                    fontFamily: AppTokens.monoFontFamily,
+                    fontFamilyFallback: AppTokens.monoFontFallback,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!busy)
+            IconButton(
+              tooltip: '移除 ${item.fileName}',
+              onPressed: () => notifier.removeItem(item.id),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 22, height: 22),
+              icon: const LineDraw(
+                LineIcon.close,
+                size: 14,
+                color: AppTokens.ink3,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _subtitleOf(BatchItem item) =>
+    '${item.format?.displayName ?? '未知格式'} · '
+    '${_formatBytes(item.sourceBytes.length)}'
+    '${item.animated ? ' · 动图' : ''}';
+
+String _totalSizeOf(List<BatchItem> items) {
+  final bytes = items.fold<int>(0, (sum, i) => sum + i.sourceBytes.length);
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  return '$bytes B';
+}
+
+/// 宽屏左侧列表区（设计稿 .batch-list-pane）：空态选图区 / 已选图片卡片网格。
+class _BatchListPane extends StatelessWidget {
+  const _BatchListPane({required this.state, required this.notifier});
+
+  final BatchState state;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final form = appFormOf(context);
+    final padding = switch (form) {
+      AppForm.tri => const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+      AppForm.pc => const EdgeInsets.symmetric(vertical: 26, horizontal: 28),
+      _ => const EdgeInsets.all(16),
+    };
+    final items = state.items;
+    final empty = items.isEmpty;
+    final busy = state.busy;
+    final title = empty ? '选择图片' : '已选图片';
+    final subtitle = empty
+        ? '多图一次配置：格式 / 调色 / 水印 / 标注，可导出动图'
+        : state.stage == BatchStage.running
+        ? '${items.length} 张 · 正在导出…'
+        : '${items.length} 张 · 共 ${_totalSizeOf(items)}';
+
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight(680),
+                        color: AppTokens.ink1,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTokens.ink3,
+                        fontFamily: AppTokens.monoFontFamily,
+                        fontFamilyFallback: AppTokens.monoFontFallback,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!empty) ...[
+                const SizedBox(width: 10),
                 GradientButton.icon(
-                  onPressed: state.busy ? null : notifier.pickImages,
+                  onPressed: busy ? null : notifier.pickImages,
                   icon: const LineDraw(
                     LineIcon.batch,
                     size: 17,
@@ -129,64 +519,361 @@ class _PickerCard extends StatelessWidget {
                     vertical: 10,
                   ),
                 ),
+              ],
             ],
           ),
-          // 批量入口的描述下沉到选图卡片：未选图时展示能力说明，选完即隐藏。
-          if (isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-              child: Text(
-                '多图一次配置：格式 / 调色 / 水印 / 标注，可导出动图',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppTokens.ink3),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceSm),
+          const SizedBox(height: 14),
+          if (empty)
+            Expanded(
               child: AppPickEmpty(
                 message: '选择图片批量处理，长按可选择多张',
-                height: 130,
-                bordered: false,
-                onTap: state.busy ? null : notifier.pickImages,
+                onTap: busy ? null : notifier.pickImages,
+              ),
+            )
+          else ...[
+            if (state.skippedDuplicates > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '已跳过 ${state.skippedDuplicates} 张重复图片',
+                  style: const TextStyle(color: AppTokens.brandPrimary),
+                ),
+              ),
+            if (items.any((i) => i.hasHdrGainMap)) ...[
+              const AppHintBar(text: 'HDR Vivid 不会保留'),
+              const SizedBox(height: 10),
+            ],
+            Expanded(
+              child: GridView.builder(
+                key: const PageStorageKey<String>('batch-list-grid'),
+                padding: EdgeInsets.zero,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: form == AppForm.tri || form == AppForm.pc
+                      ? 2
+                      : 1,
+                  mainAxisSpacing: form == AppForm.dual ? 10 : 14,
+                  crossAxisSpacing: 14,
+                  mainAxisExtent: form == AppForm.pc ? 106 : 78,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, i) => _WideBatchCard(
+                  item: items[i],
+                  busy: busy,
+                  notifier: notifier,
+                ),
               ),
             ),
           ],
-          if (state.skippedDuplicates > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceSm),
-              child: Text(
-                '已跳过 ${state.skippedDuplicates} 张重复图片',
-                style: const TextStyle(color: AppTokens.brandPrimary),
+        ],
+      ),
+    );
+  }
+}
+
+/// 宽屏批量卡片（设计稿 .batch-card）：缩略图 + 文件名/格式体积 + 删除。
+class _WideBatchCard extends StatelessWidget {
+  const _WideBatchCard({
+    required this.item,
+    required this.busy,
+    required this.notifier,
+  });
+
+  final BatchItem item;
+  final bool busy;
+  final BatchController notifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final pc = appFormOf(context) == AppForm.pc;
+    final thumbSize = pc ? 72.0 : 56.0;
+    return Container(
+      padding: pc
+          ? const EdgeInsets.symmetric(horizontal: 18, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFDFEFE), Color(0xFFF2F6F8)],
+        ),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        border: Border.all(color: AppTokens.line),
+        boxShadow: AppTokens.shadows,
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+            child: Container(
+              width: thumbSize,
+              height: thumbSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTokens.surface2,
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                border: Border.all(color: const Color(0x3D2B8794)),
+              ),
+              child: item.previewPng == null
+                  ? const LineDraw(
+                      LineIcon.image,
+                      size: 20,
+                      color: AppTokens.ink4,
+                    )
+                  : Image.memory(
+                      item.previewPng!,
+                      width: thumbSize,
+                      height: thumbSize,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
+            ),
+          ),
+          SizedBox(width: pc ? 14 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  item.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _subtitleOf(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTokens.ink3,
+                    fontFamily: AppTokens.monoFontFamily,
+                    fontFamilyFallback: AppTokens.monoFontFallback,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!busy)
+            IconButton(
+              tooltip: '移除 ${item.fileName}',
+              onPressed: () => notifier.removeItem(item.id),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: const LineDraw(
+                LineIcon.close,
+                size: 18,
+                color: AppTokens.ink3,
               ),
             ),
-          if (!isEmpty) ...[
-            const Divider(height: AppTokens.spaceXxl),
-            const SectionLabel('已选图片', bottom: AppTokens.spaceXs),
-            ...state.items.map(
-              (i) => AppImageTile(
-                previewPng: i.previewPng,
-                title: i.fileName,
-                subtitle:
-                    '${i.format?.displayName ?? '未知格式'} · '
-                    '${_formatBytes(i.sourceBytes.length)}'
-                    '${i.animated ? ' · 动图' : ''}',
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                divider: true,
-                trailing: state.busy
-                    ? null
-                    : IconButton(
-                        tooltip: '移除 ${i.fileName}',
-                        icon: const LineDraw(
-                          LineIcon.close,
-                          size: 19,
-                          color: AppTokens.ink3,
-                        ),
-                        onPressed: () => notifier.removeItem(i.id),
-                      ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 宽屏空态右栏（设计稿 .batch-config）：可统一配置项 + 处理流程。
+class _BatchEmptyInfo extends StatelessWidget {
+  const _BatchEmptyInfo();
+
+  @override
+  Widget build(BuildContext context) {
+    const configs = <(LineIcon, String, String)>[
+      (LineIcon.swap, '输出格式', 'JPEG / PNG / BMP / WebP / TIFF / GIF'),
+      (LineIcon.compress, '质量与体积', '质量滑杆 + 按目标体积压缩'),
+      (LineIcon.ellipse, '基础调色', '亮度 / 对比度 / 饱和度'),
+      (LineIcon.nickname, '文字水印', '位置 / 字号 / 透明度 / 颜色'),
+      (LineIcon.annotate, '标注与动效', '统一套用，可导出动图'),
+    ];
+    const steps = <(String, String, String)>[
+      ('1', '选择图片', '支持多选，长按可连续选择'),
+      ('2', '统一配置', '格式 / 调色 / 水印一次设置'),
+      ('3', '批量导出', '逐张确认保存位置并查看结果'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionLabel('批量可统一配置', top: 0),
+              for (var i = 0; i < configs.length; i++)
+                _InfoRow(
+                  icon: configs[i].$1,
+                  title: configs[i].$2,
+                  subtitle: configs[i].$3,
+                  divider: i != configs.length - 1,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionLabel('处理流程', top: 0),
+              for (var i = 0; i < steps.length; i++)
+                _StepRow(
+                  number: steps[i].$1,
+                  title: steps[i].$2,
+                  subtitle: steps[i].$3,
+                  divider: i != steps.length - 1,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.divider,
+  });
+
+  final LineIcon icon;
+  final String title;
+  final String subtitle;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: divider
+            ? const Border(bottom: BorderSide(color: AppTokens.line))
+            : null,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppTokens.tintCyan, AppTokens.tintAmber],
+              ),
+              borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+              border: Border.all(color: const Color(0x3D2B8794)),
+            ),
+            child: LineDraw(icon, size: 16, color: AppTokens.brandCyan),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: AppTokens.ink3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.number,
+    required this.title,
+    required this.subtitle,
+    required this.divider,
+  });
+
+  final String number;
+  final String title;
+  final String subtitle;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: divider
+            ? const Border(bottom: BorderSide(color: AppTokens.line))
+            : null,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppTokens.brandGradient,
+              boxShadow: AppTokens.glowCyan,
+            ),
+            child: Text(
+              number,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                fontFamily: AppTokens.monoFontFamily,
+                fontFamilyFallback: AppTokens.monoFontFallback,
               ),
             ),
-          ],
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight(650),
+                    color: AppTokens.ink1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: AppTokens.ink3,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -217,7 +904,7 @@ class _ConfigCard extends StatelessWidget {
         children: [
           // 输出格式 chips：平铺换行（AppChipGroup 公共组件）；
           // 紧凑模式让 6 个格式尽量挤在一行
-          const SectionLabel('输出格式'),
+          const SectionLabel('输出格式', top: 0),
           AppChipGroup<ImageFormat>(
             values: exportable,
             labelOf: (f) => f.displayName,
@@ -497,15 +1184,41 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = state.progress;
+    final total = p?.total ?? state.items.length;
+    final done = p?.done ?? 0;
+    final fraction = p?.fraction ?? (total == 0 ? 0.0 : done / total);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('正在处理 ${p?.done ?? 0}/${p?.total ?? state.items.length}'),
-          const SizedBox(height: AppTokens.spaceSm),
-          AppProgressBar(value: p?.fraction ?? 0),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '正在处理 $done/$total',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                  ),
+                ),
+              ),
+              Text(
+                '${(fraction * 100).round()}%',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppTokens.brandCyan,
+                  fontFamily: AppTokens.monoFontFamily,
+                  fontFamilyFallback: AppTokens.monoFontFallback,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          AppProgressBar(value: fraction),
           if (p?.currentName != null) ...[
-            const SizedBox(height: AppTokens.spaceSm),
+            const SizedBox(height: 8),
             Text(
               '当前：${p!.currentName}',
               style: Theme.of(context).textTheme.bodySmall,
@@ -518,10 +1231,9 @@ class _ProgressCard extends StatelessWidget {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.state, required this.notifier});
+  const _ResultCard({required this.state});
 
   final BatchState state;
-  final BatchController notifier;
 
   @override
   Widget build(BuildContext context) {
@@ -529,29 +1241,97 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '完成：成功 ${state.successCount}，失败 ${state.failCount}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppTokens.spaceSm),
-          ...state.results.map(
-            (r) => AppListTile(
-              lineIcon: r.isSuccess ? LineIcon.check : LineIcon.alert,
-              iconColor: r.isSuccess ? AppTokens.success : AppTokens.danger,
-              title: r.item.fileName,
-              subtitle: r.isSuccess
-                  ? (r.savedPath == null
-                        ? '已保存'
-                        : displaySavedPath(r.savedPath))
-                  : '${r.error}',
-              divider: true,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '完成：成功 ${state.successCount}，失败 ${state.failCount}',
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight(650),
+                color: AppTokens.ink1,
+              ),
             ),
           ),
-          const SizedBox(height: AppTokens.spaceMd),
-          GradientButton.icon(
-            onPressed: notifier.reset,
-            icon: const LineDraw(LineIcon.plus, size: 17, color: Colors.white),
-            label: const Text('处理下一批'),
+          for (var i = 0; i < state.results.length; i++)
+            _ResultRow(
+              result: state.results[i],
+              divider: i != state.results.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 结果行（设计稿 .result-card .list-row）：成功绿 / 失败红图标底。
+class _ResultRow extends StatelessWidget {
+  const _ResultRow({required this.result, required this.divider});
+
+  final BatchItemResult result;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = result.isSuccess;
+    final color = ok ? AppTokens.success : AppTokens.danger;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      decoration: BoxDecoration(
+        border: divider
+            ? const Border(bottom: BorderSide(color: AppTokens.line))
+            : null,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+              border: Border.all(color: const Color(0x3D2B8794)),
+            ),
+            child: LineDraw(
+              ok ? LineIcon.check : LineIcon.alert,
+              size: 19,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  result.item.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  ok
+                      ? (result.savedPath == null
+                            ? '已保存'
+                            : displaySavedPath(result.savedPath))
+                      : '${result.error}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.45,
+                    color: AppTokens.ink3,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
