@@ -112,8 +112,6 @@ body.harmony{
 /* 分屏网格：按屏幕等分，左右直接相接 */
 .fold-grid{flex:1;min-width:0;min-height:0;height:100%;display:grid}
 .fold-grid.dual{grid-template-columns:373.5px 373.5px}
-.fold-grid.tri{grid-template-columns:369.33px 369.33px 369.33px}
-.fold-col{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
 .dev-screen{flex:1;min-height:0;position:relative;overflow:hidden;display:flex;flex-direction:column;background-color:var(--page-bg);
   background-image:var(--canvas-grid),radial-gradient(560px 300px at 50% 0%,rgba(43,135,148,.08),transparent 70%);
   background-size:20px 20px,20px 20px,100% 100%}
@@ -145,15 +143,12 @@ body.harmony{
 .panel-footer .btn{padding:12px 12px;font-size:13.5px}
 .panel-footer .btn-row{gap:10px}
 .panel-footer .btn-row .btn.btn-reselect{flex:0 0 32%;padding:12px 8px}
-.panel-scroll > .hints-auto{margin-top:auto}
 
 .canvas-center{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 .dev-tri .canvas-center{padding-left:369.33px}
 .image-frame{position:relative;border-radius:12px;overflow:hidden;background:#dfe7ec;flex:0 0 auto;
   box-shadow:0 16px 36px rgba(30,60,72,.2),0 0 0 1px rgba(43,100,116,.18)}
 .image-frame img{display:block;width:100%;height:100%;object-fit:cover}
-.canvas-caption{font-family:var(--mono);font-size:11px;letter-spacing:.2px;color:var(--ink-3);text-align:center}
-.dev-tri .canvas-caption{align-self:center;width:auto;text-align:center}
 .dev-phone .image-frame{width:240px;height:320px}
 .dev-dual .image-frame{width:322px;height:429px}
 .dev-tri .image-frame{width:310px;height:413px}
@@ -166,7 +161,6 @@ body.harmony{
 /* 画布空态：撑满画布区 */
 .pane-canvas .pick-empty,.stack-canvas .pick-empty{width:100%;height:100%;min-height:0;background:rgba(251,252,253,.28);border-radius:12px}
 .pick-empty small{display:block}
-.dev-tri .pane-canvas .pick-empty{padding-left:369.33px}
 
 /* 面板内控件尺寸（窄于手机 390 时保持可点） */
 .panel-scroll .seg button{font-size:12.5px;padding:8px 4px}
@@ -174,7 +168,7 @@ body.harmony{
 .panel-scroll .chips{gap:6px;margin-bottom:12px}
 .head-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .head-row .seg{width:150px;flex:0 0 150px;margin:0}
-.dev-dual .head-row .seg,.dev-pc .head-row .seg{flex:1;width:auto;margin:0}
+.dev-dual .head-row .seg,.dev-pc .head-row .seg,.dev-tri .head-row .seg{flex:1;width:50%;margin:0}
 .head-row .dim{font-size:12px;color:var(--brand-deep);font-weight:600;font-family:var(--mono)}
 .panel-scroll .shot-note{font-size:11.5px;color:var(--ink-3);line-height:1.55;margin:6px 0 0}
 .panel-scroll .input-row{margin-bottom:8px}
@@ -182,13 +176,6 @@ body.harmony{
 .panel-scroll .input-row .input{padding:10px 12px;font-size:13px}
 .panel-scroll .input-row .x{padding-bottom:10px}
 .panel-scroll .input-row .field label{margin-bottom:6px}
-
-/* 快捷操作提示卡（宽屏面板底部） */
-.panel-hints{border:1px dashed var(--line-strong);border-radius:10px;padding:11px 13px;background:rgba(251,252,253,.55)}
-.panel-hints .ph-title{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;color:var(--ink-3);font-weight:700;margin-bottom:7px}
-.panel-hints .ph-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--ink-3);padding:3px 0}
-.panel-hints kbd{font-family:var(--mono);font-size:10px;color:var(--brand-deep);background:#fff;border:1px solid var(--line-strong);
-  border-bottom-width:2px;border-radius:4px;padding:1px 6px;white-space:nowrap}
 
 /* ---------- 单栏堆叠（阔直板） ---------- */
 .dev-stack{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -225,7 +212,7 @@ body.harmony{
 .dev-pc .home-wrap{padding:26px 42px}
 .home-inner{width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
 .dev-dual .home-inner{max-width:699px;margin:0 auto}
-.dev-tri .home-inner{max-width:1040px;margin:0 auto;justify-content:center}
+.dev-tri .home-inner{max-width:1040px;margin:0 auto}
 .dev-pc .home-inner{max-width:1280px;margin:0 auto;justify-content:center}
 .home-wrap .engine-card{margin-bottom:16px;border-radius:14px;overflow:hidden;flex:0 0 auto}
 .home-wrap .engine-anim{width:100%;height:auto;display:block}
@@ -236,22 +223,25 @@ body.harmony{
 .home-wrap .feature-grid{gap:12px}
 .dev-phone .home-wrap .feature-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:86px}
 .dev-dual .home-wrap .feature-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:86px}
-.dev-tri .home-wrap .feature-grid{grid-template-columns:repeat(6,1fr);grid-auto-rows:122px}
+.dev-tri .home-wrap .feature-grid{grid-template-columns:repeat(3,1fr);grid-auto-rows:86px}
 .dev-pc .home-wrap .feature-grid{grid-template-columns:repeat(3,1fr);grid-auto-rows:86px}
 .home-wrap .home-sign{margin-top:22px}
-.dev-phone .home-wrap .home-sign,.dev-dual .home-wrap .home-sign{margin-top:auto;padding-top:18px}
+.dev-phone .home-wrap .home-sign,.dev-dual .home-wrap .home-sign,.dev-tri .home-wrap .home-sign{margin-top:auto;padding-top:18px}
 .dev-tri .home-wrap .feature,.dev-pc .home-wrap .feature{height:100%}
-.dev-tri .home-wrap .feature{padding:14px 11px}
+.dev-tri .home-wrap .feature{padding:18px 14px}
 .dev-pc .home-wrap .feature{padding:18px 14px}
 
 /* ---------- 关于 ---------- */
 .about-wrap{flex:1;min-height:0;overflow:hidden;padding:16px}
 .dev-phone .about-wrap{padding:14px 16px}
 .dev-dual .about-wrap{padding:20px 24px}
-.dev-tri .about-wrap{padding:20px 30px}
+.dev-tri .about-wrap{padding:20px 30px;overflow-y:auto;scrollbar-width:none}
+.dev-tri .about-wrap::-webkit-scrollbar{display:none}
+.dev-dual .about-wrap{overflow-y:auto;scrollbar-width:none}
+.dev-dual .about-wrap::-webkit-scrollbar{display:none}
 .dev-pc .about-wrap{padding:26px 40px}
 .about-inner{max-width:600px;margin:0 auto}
-.dev-tri .about-inner{max-width:960px}
+.dev-tri .about-inner,.dev-dual .about-inner{max-width:1080px;width:100%}
 .dev-pc .about-inner{max-width:1080px;width:100%}
 .about-grid{display:grid;grid-template-columns:1fr;gap:0;align-items:start}
 .about-col > .section-title:first-child{margin-top:0}
@@ -268,8 +258,8 @@ body.harmony{
 .dev-pc .logs-inner{max-width:1100px}
 .logs-grid{display:grid;grid-template-columns:1fr;gap:0;flex:1;min-height:0;overflow:hidden;align-content:start}
 .logs-grid.two{grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-.dev-pc .logs-grid{overflow-y:auto;scrollbar-width:none}
-.dev-pc .logs-grid::-webkit-scrollbar{display:none}
+.dev-pc .logs-grid,.dev-tri .logs-grid,.dev-dual .logs-grid{overflow-y:auto;scrollbar-width:none}
+.dev-pc .logs-grid::-webkit-scrollbar,.dev-tri .logs-grid::-webkit-scrollbar,.dev-dual .logs-grid::-webkit-scrollbar{display:none}
 .logs-col{display:flex;flex-direction:column;min-width:0}
 .logs-wrap.clipped::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42px;pointer-events:none;z-index:6;
   background:linear-gradient(180deg,transparent,var(--page-bg))}
@@ -287,7 +277,7 @@ body.harmony{
   background-size:20px 20px,20px 20px,100% 100%}
 .dev-tri .batch-list-pane{padding:20px 22px}
 .dev-pc .batch-list-pane{padding:26px 28px}
-.dev-pc .batch-empty-pane .pick-empty{flex:1;min-height:0;width:100%;background:rgba(251,252,253,.28);border-radius:12px}
+.dev-pc .batch-empty-pane .pick-empty,.dev-tri .batch-empty-pane .pick-empty{flex:1;min-height:0;width:100%;background:rgba(251,252,253,.28);border-radius:12px}
 .batch-pane-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .batch-pane-head b{font-size:15px;font-weight:680;display:block;color:var(--ink-1)}
 .batch-pane-head small{display:block;font-size:11px;color:var(--ink-3);margin-top:2px;font-family:var(--mono)}
@@ -307,28 +297,6 @@ body.harmony{
   display:grid;place-items:center;color:var(--ink-3);cursor:pointer}
 .batch-card .del svg{width:18px;height:18px}
 
-/* 批量配置面板（紧凑排版） */
-.panel-scroll.compact{padding:12px 14px 8px}
-.dev-pc .panel-scroll.compact{padding:20px 24px 12px}
-.compact .card{padding:12px;margin-bottom:10px;border-radius:10px}
-.dev-pc .compact .card{padding:16px;margin-bottom:14px}
-.compact .section-title{margin:10px 2px 8px;font-size:10.5px}
-.compact .section-title:first-child{margin-top:2px}
-.compact .chips{gap:5px;margin-bottom:8px}
-.compact .chip{padding:5px 9px;font-size:11.5px;gap:4px}
-.compact .chip svg{width:13px;height:13px}
-.compact .q-label{font-size:12px;font-weight:640;color:var(--ink-1);margin:2px 0 0}
-.compact .slider{margin:9px 0}
-.compact .list-row{padding:8px 0;gap:10px}
-.compact .list-row .lt b{font-size:12.5px}
-.compact .list-row .lt small{font-size:10.5px;margin-top:2px}
-.compact .field{margin-bottom:8px}
-.compact .field label{font-size:11px;margin-bottom:5px}
-.compact .input{padding:8px 10px;font-size:12.5px;border-radius:4px}
-.compact .note{font-size:10.5px;margin:6px 0 2px}
-.compact .switch{width:42px;height:25px;flex:0 0 42px}
-.compact .switch::after{width:19px;height:19px}
-.compact .switch.on::after{transform:translateX(17px)}
 .inline-slider{display:flex;align-items:center;gap:8px;margin:8px 0}
 .inline-slider > span{font-size:12px;font-weight:620;color:var(--ink-2);width:40px;flex:0 0 40px}
 .inline-slider .slider{flex:1;margin:0}
@@ -378,10 +346,10 @@ body.harmony{
 .annotate-blur-row .val{font-size:12px;color:var(--brand-cyan);font-weight:600;font-family:var(--mono)}
 .panel-scroll .center-note{padding:12px 0 2px;text-align:center;color:var(--ink-4);font-size:11.5px}
 /* 双折叠标注：提示文案在上，视图分段占满面板内容宽度 */
-.dev-dual .annotate-tools,.dev-pc .annotate-tools{flex-direction:column;align-items:stretch;gap:6px;margin-top:4px}
-.dev-dual .annotate-tools .hint,.dev-pc .annotate-tools .hint{margin-left:0;font-size:11px;line-height:1.4;color:var(--ink-4)}
-.dev-dual .annotate-view,.dev-pc .annotate-view{display:flex;align-items:center;gap:9px}
-.dev-dual .annotate-view .seg,.dev-pc .annotate-view .seg{flex:1;width:auto;margin:0}
+.dev-dual .annotate-tools,.dev-pc .annotate-tools,.dev-tri .annotate-tools{flex-direction:column;align-items:stretch;gap:6px;margin-top:4px}
+.dev-dual .annotate-tools .hint,.dev-pc .annotate-tools .hint,.dev-tri .annotate-tools .hint{margin-left:0;font-size:11px;line-height:1.4;color:var(--ink-4)}
+.dev-dual .annotate-view,.dev-pc .annotate-view,.dev-tri .annotate-view{display:flex;align-items:center;gap:9px}
+.dev-dual .annotate-view .seg,.dev-pc .annotate-view .seg,.dev-tri .annotate-view .seg{flex:1;width:auto;margin:0}
 
 /* ---------- 确认弹窗 ---------- */
 .confirm-overlay{position:absolute;inset:0;z-index:8}
@@ -457,29 +425,6 @@ a.idx-card:hover{transform:translateY(-4px);border-color:rgba(43,135,148,.42);bo
 .home-offline li{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;color:var(--ink-2);line-height:1.55}
 .home-offline li svg{width:14px;height:14px;color:var(--success);margin-top:2px;flex:0 0 14px}
 
-.tri-home .fold-col{padding:16px 16px 14px}
-.tri-home .engine-card{margin-bottom:0;border-radius:14px;overflow:hidden}
-.tri-home .feature-stack{display:flex;flex-direction:column;gap:12px;margin:auto 0;flex:1;justify-content:center}
-.tri-home .feature{height:152px;padding:18px 14px;gap:13px}
-.tri-home .feature .fi{width:50px;height:50px;flex:0 0 50px;border-radius:11px}
-.tri-home .feature .fi svg{width:25px;height:25px}
-.tri-home .feature-text b{font-size:15px}
-.tri-home .fold-col.s1{justify-content:center;gap:14px}
-.tri-home .fold-col.s1 .home-sign{margin-top:2px}
-
-.logs-col-pad{padding:14px 16px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
-.logs-col-pad.logs-scroll{overflow-y:auto;scrollbar-width:none}
-.logs-col-pad.logs-scroll::-webkit-scrollbar{display:none}
-.fold-grid.tri .logs-col-pad{padding:14px 14px}
-.fold-col .log-meta{gap:6px}
-.fold-col .log-meta .m{padding:9px 4px}
-.fold-col .log-meta .m b{font-size:16px}
-.fold-col .log-tip{margin:0 0 12px;font-size:11px}
-.fold-col .log-item{grid-template-columns:52px 16px 1fr;gap:6px}
-.fold-col .log-time{font-size:10px}
-.fold-col .log-list{padding:4px 9px}
-.fold-col .log-list::before{left:78px}
-
 .batch-col-pad{padding:18px 16px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 /* 双折叠批量空态：两屏铺画布格子背景，选图区虚线框内同样显示格子 */
 .dev-dual .batch-empty-grid{background-color:var(--page-bg);
@@ -509,21 +454,13 @@ a.idx-card:hover{transform:translateY(-4px);border-color:rgba(43,135,148,.42);bo
 .step-row b{font-size:13px;font-weight:650;display:block;color:var(--ink-1)}
 .step-row small{font-size:11px;color:var(--ink-3);display:block;margin-top:2px;line-height:1.5}
 
-/* 折痕分屏列内的诊断日志：压缩行高，当前会话完整落在一屏内 */
-.logs-col-pad .log-item{padding:6px 0;grid-template-columns:48px 14px 1fr;gap:5px}
-.logs-col-pad .log-title{font-size:11px}
-.logs-col-pad .log-detail{font-size:9.5px;margin-top:2px;line-height:1.35}
-.logs-col-pad .log-kind{font-size:8px;padding:1px 4px;letter-spacing:.3px}
-.logs-col-pad .log-meta .m{padding:7px 4px}
-.logs-col-pad .log-meta .m b{font-size:15px}
-.logs-col-pad .log-meta .m small{font-size:9px;margin-top:2px}
-.logs-col-pad .log-tip{font-size:10.5px;line-height:1.5;margin:0 0 10px}
-.logs-col-pad .log-list{padding:4px 8px}
-.logs-col-pad .log-list::before{left:70px}
-.logs-col-pad .log-session{margin-bottom:10px}
-.logs-col-pad .log-session-head{margin-bottom:7px}
-.logs-col-pad .log-session-head b{font-size:11.5px}
-.logs-col-pad .log-session-head small{font-size:9px}
+/* 宽屏日志条目：说明文案靠右、整行上下居中 */
+.dev-pc .log-item,.dev-tri .log-item,.dev-dual .log-item{align-items:center;padding:7px 0}
+.dev-pc .log-time,.dev-tri .log-time,.dev-dual .log-time{padding-top:0}
+.dev-pc .log-dot,.dev-tri .log-dot,.dev-dual .log-dot{margin:0 auto}
+.dev-pc .log-body,.dev-tri .log-body,.dev-dual .log-body{display:flex;align-items:center;gap:14px;min-width:0}
+.dev-pc .log-line,.dev-tri .log-line,.dev-dual .log-line{flex:1;min-width:0}
+.dev-pc .log-detail,.dev-tri .log-detail,.dev-dual .log-detail{margin:0;flex:0 1 auto;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
 
 
 /* 阔直板关于页：压缩纵向间距以完整落入 744 高 */
@@ -535,10 +472,7 @@ a.idx-card:hover{transform:translateY(-4px);border-color:rgba(43,135,148,.42);bo
 
 /* 三折叠批量列表：S1+S2 画布内两列卡片 */
 .dev-tri .batch-list-pane{padding:18px 16px}
-.dev-tri .batch-grid{gap:14px 36px}
-
-/* 关于：折痕分屏列 */
-.about-col-pad{padding:18px 16px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.dev-tri .batch-grid{gap:14px}
 
 /* PC 顶栏：应用栏标题左对齐 */
 .frame-pc .dev-pc{flex:1;min-height:0;width:100%}
