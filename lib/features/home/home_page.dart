@@ -24,30 +24,54 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final form = appFormOf(context);
     return Scaffold(
       appBar: AppAppBar(
         title: '图片格式工厂',
+        height: appBarHeightOf(context),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: '关于',
+            icon: LineIcon.info,
             onPressed: () => context.push(AppRoutes.about),
-            icon: const LineDraw(
-              LineIcon.info,
-              size: 22,
-              color: AppTokens.ink2,
-            ),
           ),
         ],
       ),
       body: AppScreen(
-        child: AppContent(
-          child: ListView(
-            children: [
-              const EngineAnimation(),
-              const SizedBox(height: 16),
-              const _FeatureGrid(),
-              const _HomeSign(),
-            ],
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: homePaddingOf(context),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxWidth = homeContentMaxWidth(context);
+              final width = maxWidth.isFinite
+                  ? math.min(constraints.maxWidth, maxWidth)
+                  : constraints.maxWidth;
+              return SingleChildScrollView(
+                key: const PageStorageKey<String>('home-scroll'),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Align(
+                    alignment: form == AppForm.pc
+                        ? Alignment.center
+                        : Alignment.topCenter,
+                    child: SizedBox(
+                      width: width,
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          EngineAnimation(),
+                          SizedBox(height: 16),
+                          _FeatureGrid(),
+                          _HomeSign(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -112,14 +136,14 @@ class _FeatureGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = homeGridColumns(appBreakpointOf(context));
+    final columns = homeGridColumns(context);
     return GridView.count(
       crossAxisCount: columns,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 11,
-      crossAxisSpacing: 11,
-      mainAxisExtent: 76,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      mainAxisExtent: 86,
       childAspectRatio: 1,
       children: [
         for (var i = 0; i < _entries.length; i++)
@@ -213,6 +237,8 @@ class _FeatureCardState extends State<_FeatureCard>
 
   @override
   Widget build(BuildContext context) {
+    final wideCard =
+        appFormOf(context) == AppForm.tri || appFormOf(context) == AppForm.pc;
     return AnimatedBuilder(
       animation: _enter,
       builder: (context, child) => Opacity(
@@ -250,10 +276,15 @@ class _FeatureCardState extends State<_FeatureCard>
                 children: [
                   Positioned.fill(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 15,
-                      ),
+                      padding: wideCard
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 18,
+                            )
+                          : const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 15,
+                            ),
                       child: Row(
                         children: [
                           _FeatureIcon(
@@ -428,7 +459,7 @@ class _HomeSignState extends State<_HomeSign>
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 26),
+      padding: const EdgeInsets.only(top: 22),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

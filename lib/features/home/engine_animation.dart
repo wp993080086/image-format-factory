@@ -6,8 +6,11 @@ import 'package:flutter/scheduler.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/responsive.dart';
 
-/// 首页像素流水线横幅：横向铺满当前窗口，宽度变化时延展传送带与工位，
-/// 机器人保持 1:1 比例居中，不做横向拉伸变形。
+/// 首页像素流水线横幅：宽度变化时延展传送带与工位，机器人保持 1:1 比例居中。
+///
+/// 两种画幅对应设计稿：
+/// - 阔直板 / 双折叠：390×120 / 699×120 横条（包裹沿传送带循环）；
+/// - 三折叠 / PC：1040×170 宽幅（机器人居中下移，包裹停在右侧工位）。
 class EngineAnimation extends StatefulWidget {
   const EngineAnimation({super.key});
 
@@ -24,7 +27,10 @@ class _EngineAnimationState extends State<EngineAnimation>
   @override
   void initState() {
     super.initState();
-    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations) {
       _ticker = createTicker((elapsed) {
         _seconds.value = elapsed.inMicroseconds / 1000000;
@@ -41,14 +47,18 @@ class _EngineAnimationState extends State<EngineAnimation>
 
   @override
   Widget build(BuildContext context) {
+    final form = appFormOf(context);
+    final tall = form == AppForm.tri || form == AppForm.pc;
+    final aspect = homeAnimationAspect(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : 390.0;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 390.0;
         return SizedBox(
           width: width,
-          height: homeAnimationHeight(context),
-          child: CustomPaint(painter: _EnginePainter(_seconds)),
+          height: width / aspect,
+          child: CustomPaint(painter: _EnginePainter(_seconds, tall: tall)),
         );
       },
     );
@@ -56,9 +66,10 @@ class _EngineAnimationState extends State<EngineAnimation>
 }
 
 class _EnginePainter extends CustomPainter {
-  _EnginePainter(this.seconds) : super(repaint: seconds);
+  _EnginePainter(this.seconds, {required this.tall}) : super(repaint: seconds);
 
   final ValueNotifier<double> seconds;
+  final bool tall;
 
   static const _bgTop = Color(0xFFF8FBFC);
   static const _bgBottom = Color(0xFFE6EEF2);
@@ -74,33 +85,79 @@ class _EnginePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     if (w <= 0 || h <= 0) return;
-    final beltTop = h - 34;
+    // 以设计稿 viewBox 为逻辑坐标绘制，整体等比缩放到实际画框。
+    final scale = h / (tall ? 170 : 120);
+    final logicalW = w / scale;
+    canvas.save();
+    canvas.scale(scale);
+    if (tall) {
+      _paintTall(canvas, logicalW);
+    } else {
+      _paintShort(canvas, logicalW);
+    }
+    canvas.restore();
+  }
+
+  void _paintShort(Canvas canvas, double w) {
+    const h = 120.0;
+    const beltTop = 86.0;
+    const beltHeight = 12.0;
     final t = seconds.value;
 
     _background(canvas, w, h);
-    _header(canvas, w, t);
-
-    // 机器人与双臂按 390 基准 1:1 绘制，居中于当前宽度并贴合传送带
-    final shiftX = w / 2 - 210;
-    final shiftY = beltTop - 86;
-    canvas.save();
-    canvas.translate(shiftX, shiftY);
-    _robot(canvas, t);
-    canvas.restore();
-
-    _belt(canvas, w, beltTop, t);
+    _header(canvas, w, top: 12, baseline: 15, ledTop: 9, dividerY: 21);
+    _robotAt(canvas, w, beltTop, t);
+    _belt(
+      canvas,
+      w,
+      beltTop,
+      beltHeight,
+      t,
+      rollers: _evenRollers(
+        w,
+        count: math.max(3, (w / 115).round()),
+        y: beltTop + beltHeight / 2,
+      ),
+    );
     _packages(canvas, w, beltTop, t);
+    _armsAt(canvas, w, beltTop, t);
+    _footer(canvas, w, baseline: 113, left: 12, right: w - 12);
+  }
 
-    canvas.save();
-    canvas.translate(shiftX, shiftY);
-    _arms(canvas, t);
-    canvas.restore();
+  void _paintTall(Canvas canvas, double w) {
+    const h = 170.0;
+    const beltTop = 138.0;
+    const beltHeight = 14.0;
+    final t = seconds.value;
 
-    _footer(canvas, w, h);
+    _background(canvas, w, h);
+    _header(canvas, w, top: 14, baseline: 17, ledTop: 10, dividerY: 24);
+    _robotAt(canvas, w, beltTop, t);
+    _belt(
+      canvas,
+      w,
+      beltTop,
+      beltHeight,
+      t,
+      rollers: const [
+        Offset(100, 144),
+        Offset(334, 144),
+        Offset(704, 144),
+        Offset(940, 144),
+      ],
+    );
+    _busyPackages(canvas, beltTop);
+    _armsAt(canvas, w, beltTop, t);
+    _footer(canvas, w, baseline: 163, left: 14, right: w - 14);
   }
 
   @override
-  bool shouldRepaint(_EnginePainter old) => false;
+  bool shouldRepaint(_EnginePainter old) => old.tall != tall;
+
+  List<Offset> _evenRollers(double w, {required int count, required double y}) {
+    final step = w / count;
+    return [for (var i = 0; i < count; i++) Offset(step * (i + 0.5), y)];
+  }
 
   void _background(Canvas canvas, double w, double h) {
     final rect = Rect.fromLTWH(0, 0, w, h);
@@ -121,38 +178,104 @@ class _EnginePainter extends CustomPainter {
     }
   }
 
-  void _header(Canvas canvas, double w, double t) {
-    _text(canvas, 'PX-FACTORY // LINE-01', 12, 15, 7, AppTokens.brandCyan);
+  void _header(
+    Canvas canvas,
+    double w, {
+    required double top,
+    required double baseline,
+    required double ledTop,
+    required double dividerY,
+  }) {
+    _text(
+      canvas,
+      'PX-FACTORY // LINE-01',
+      top,
+      baseline,
+      7,
+      AppTokens.brandCyan,
+    );
     final ledColors = [
       const Color(0xFF2F9E7B),
       const Color(0xFFD3902F),
       const Color(0xFF2B8794),
     ];
-    final ledStart = w - 12 - 48 - 30;
+    final t = seconds.value;
+    final ledStart = w - 95;
     for (var i = 0; i < ledColors.length; i++) {
       final color = ledColors[i];
       final phase = (t / 1.6 + i * (0.5 / 1.6)) % 1;
       canvas.drawRect(
-        Rect.fromLTWH(ledStart + i * 10, 9, 5, 5),
+        Rect.fromLTWH(ledStart + i * 10, ledTop, 5, 5),
         Paint()
           ..color = color.withValues(alpha: phase <= 0.6 ? 1 : 0.25)
           ..isAntiAlias = false,
       );
     }
-    _text(canvas, 'RUNNING', w - 12, 15, 7, AppTokens.brandCyan,
-        alignRight: true);
+    _text(
+      canvas,
+      'RUNNING',
+      w - 12,
+      baseline,
+      7,
+      AppTokens.brandCyan,
+      alignRight: true,
+    );
     canvas.drawRect(
-      Rect.fromLTWH(12, 21, w - 24, 1),
-      Paint()..color = _divider..isAntiAlias = false,
+      Rect.fromLTWH(top, dividerY, w - top * 2, 1),
+      Paint()
+        ..color = _divider
+        ..isAntiAlias = false,
+    );
+  }
+
+  void _footer(
+    Canvas canvas,
+    double w, {
+    required double baseline,
+    required double left,
+    required double right,
+  }) {
+    _text(
+      canvas,
+      'AUTO · LOCAL · OFFLINE',
+      left,
+      baseline,
+      6.5,
+      AppTokens.ink4,
+      letterSpacing: 1,
+    );
+    _text(
+      canvas,
+      'CYCLE 03 / 06',
+      right,
+      baseline,
+      6.5,
+      AppTokens.ink4,
+      alignRight: true,
+      letterSpacing: 1,
     );
     if (w >= 640) {
       final tick = Paint()
-        ..color = AppTokens.brandCyan.withValues(alpha: 0.28)
+        ..color = AppTokens.brandCyan.withValues(alpha: 0.22)
         ..isAntiAlias = false;
-      for (var x = 160.0; x < ledStart - 20; x += 24) {
-        canvas.drawRect(Rect.fromLTWH(x, 12, 1, 4), tick);
+      for (var x = 180.0; x < w - 150; x += 28) {
+        canvas.drawRect(Rect.fromLTWH(x, baseline - 3, 2, 3), tick);
       }
     }
+  }
+
+  void _robotAt(Canvas canvas, double w, double beltTop, double t) {
+    canvas.save();
+    canvas.translate(w / 2 - 210, beltTop - 86);
+    _robot(canvas, t);
+    canvas.restore();
+  }
+
+  void _armsAt(Canvas canvas, double w, double beltTop, double t) {
+    canvas.save();
+    canvas.translate(w / 2 - 210, beltTop - 86);
+    _arms(canvas, t);
+    canvas.restore();
   }
 
   void _robot(Canvas canvas, double t) {
@@ -164,6 +287,7 @@ class _EnginePainter extends CustomPainter {
           ..isAntiAlias = false,
       );
     }
+
     // 天线
     rect(209, 22, 2, 6, AppTokens.accentAmber);
     rect(207, 20, 6, 3, AppTokens.accentAmber);
@@ -175,8 +299,11 @@ class _EnginePainter extends CustomPainter {
     for (final (i, cx) in [205.0, 215.0].indexed) {
       final phase = (t / 4 + i * 0.03) % 1;
       final alpha = (phase > 0.92 && phase < 0.97) ? 0.15 : 1.0;
-      canvas.drawCircle(Offset(cx, 40), 4.5,
-          Paint()..color = AppTokens.brandSteel.withValues(alpha: 0.35 * alpha));
+      canvas.drawCircle(
+        Offset(cx, 40),
+        4.5,
+        Paint()..color = AppTokens.brandSteel.withValues(alpha: 0.35 * alpha),
+      );
       canvas.drawCircle(
         Offset(cx, 40),
         3.5,
@@ -216,7 +343,14 @@ class _EnginePainter extends CustomPainter {
     rect(211, 95, 12, 4, AppTokens.brandDeep);
   }
 
-  void _belt(Canvas canvas, double w, double beltTop, double t) {
+  void _belt(
+    Canvas canvas,
+    double w,
+    double beltTop,
+    double beltHeight,
+    double t, {
+    required List<Offset> rollers,
+  }) {
     void rect(double x, double y, double w, double h, Color color) {
       canvas.drawRect(
         Rect.fromLTWH(x, y, w, h),
@@ -225,33 +359,32 @@ class _EnginePainter extends CustomPainter {
           ..isAntiAlias = false,
       );
     }
+
     canvas.drawRect(
-      Rect.fromLTWH(0, beltTop, w, 12),
+      Rect.fromLTWH(0, beltTop, w, beltHeight),
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [_beltTop, _beltBottom],
-        ).createShader(Rect.fromLTWH(0, beltTop, w, 12))
+        ).createShader(Rect.fromLTWH(0, beltTop, w, beltHeight))
         ..isAntiAlias = false,
     );
     // 齿纹：16px 周期横向滚动
     final shift = (t / 1.1 % 1) * 16;
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, beltTop, w, 12));
+    canvas.clipRect(Rect.fromLTWH(0, beltTop, w, beltHeight));
     for (var x = -16.0; x < w + 32; x += 16) {
-      rect(x + shift, beltTop, 8, 12, _teethLight);
-      rect(x + 8 + shift, beltTop, 1, 12, _teethDark);
+      rect(x + shift, beltTop, 8, beltHeight, _teethLight);
+      rect(x + 8 + shift, beltTop, 1, beltHeight, _teethDark);
     }
     canvas.restore();
     rect(0, beltTop, w, 2, AppTokens.brandSteel.withValues(alpha: 0.55));
-    // 滚轮：随宽度均匀分布，1.1s 转动
+    // 滚轮：1.1s 转动
     final angle = (t / 1.1 % 1) * math.pi * 2;
-    final count = math.max(3, (w / 130).round());
-    final step = w / count;
-    for (var i = 0; i < count; i++) {
+    for (final center in rollers) {
       canvas.save();
-      canvas.translate(step * (i + 0.5), beltTop + 6);
+      canvas.translate(center.dx, center.dy);
       canvas.rotate(angle);
       rect(-4, -4, 8, 8, AppTokens.brandSteel);
       rect(-2, -2, 4, 4, AppTokens.brandDeep);
@@ -259,53 +392,67 @@ class _EnginePainter extends CustomPainter {
     }
   }
 
+  void _drawPackage(
+    Canvas canvas,
+    double x,
+    double top,
+    double opacity, {
+    bool odd = false,
+  }) {
+    canvas.save();
+    canvas.translate(x, top);
+    final fill = odd ? const Color(0xFFDFE8EC) : const Color(0xFFE7EFF2);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 30, 18),
+      Paint()..color = fill.withValues(alpha: opacity),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 30, 18),
+      Paint()
+        ..color = const Color(0xFF1B5E6B).withValues(alpha: opacity)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 30, 3),
+      Paint()..color = const Color(0xBFFFFFFF).withValues(alpha: opacity),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(12, 0, 5, 18),
+      Paint()..color = AppTokens.brandCyan.withValues(alpha: opacity),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 9, 30, 1),
+      Paint()..color = AppTokens.brandSteel.withValues(alpha: 0.6 * opacity),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(21, 4, 6, 5),
+      Paint()..color = AppTokens.accentAmber.withValues(alpha: opacity),
+    );
+    canvas.restore();
+  }
+
   void _packages(Canvas canvas, double w, double beltTop, double t) {
-    final count = math.max(3, (w / 150).round());
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, beltTop - 20, w, 20));
-    for (var i = 0; i < count; i++) {
-      final p = (t / 6 + i / count) % 1;
-      final x = -40 + (w + 80) * p;
+    for (var i = 0; i < 3; i++) {
+      final p = (t / 6 + i / 3) % 1;
       final opacity = p < 0.06
           ? p / 0.06
-          : p > 0.94
-              ? (1 - p) / 0.06
-              : 1.0;
-      canvas.save();
-      canvas.translate(x, beltTop - 18);
-      const fill = Color(0xFFE7EFF2);
-      canvas.drawRect(
-        const Rect.fromLTWH(20, 0, 30, 18),
-        Paint()
-          ..color = (i.isOdd ? const Color(0xFFDFE8EC) : fill)
-              .withValues(alpha: opacity)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
-      final box = Paint()
-        ..color = (i.isOdd ? const Color(0xFFDFE8EC) : fill)
-            .withValues(alpha: opacity)
-        ..isAntiAlias = false;
-      canvas.drawRect(const Rect.fromLTWH(20, 0, 30, 18), box);
-      canvas.drawRect(
-        const Rect.fromLTWH(20, 0, 30, 3),
-        Paint()..color = const Color(0xBFFFFFFF).withValues(alpha: opacity),
-      );
-      canvas.drawRect(
-        const Rect.fromLTWH(32, 0, 5, 18),
-        Paint()..color = AppTokens.brandCyan.withValues(alpha: opacity),
-      );
-      canvas.drawRect(
-        const Rect.fromLTWH(20, 9, 30, 1),
-        Paint()..color = AppTokens.brandSteel.withValues(alpha: 0.6 * opacity),
-      );
-      canvas.drawRect(
-        const Rect.fromLTWH(41, 4, 6, 5),
-        Paint()..color = AppTokens.accentAmber.withValues(alpha: opacity),
-      );
-      canvas.restore();
+          : p > 0.92
+          ? (1 - p) / 0.08
+          : 1.0;
+      final x = p < 0.92
+          ? -40 + (w - 10) * (p / 0.92)
+          : w - 50 + 40 * ((p - 0.92) / 0.08);
+      _drawPackage(canvas, x, beltTop - 18, opacity.clamp(0, 1), odd: i.isOdd);
     }
     canvas.restore();
+  }
+
+  void _busyPackages(Canvas canvas, double beltTop) {
+    _drawPackage(canvas, 760, beltTop - 18, 1, odd: true);
+    _drawPackage(canvas, 880, beltTop - 18, 1);
   }
 
   void _arms(Canvas canvas, double t) {
@@ -339,32 +486,25 @@ class _EnginePainter extends CustomPainter {
           ..isAntiAlias = false,
       );
     }
+
     rect(x, 60, 8, 16, AppTokens.brandCyan);
     rect(left ? x : x + 6, 60, 2, 16, AppTokens.brandSteel);
     rect(x - 2, 74, 12, 6, AppTokens.brandDeep);
     canvas.restore();
   }
 
-  void _claw(Canvas canvas, double leftX, double leftDx, double rightX,
-      double rightDx) {
-    final paint = Paint()..color = AppTokens.accentAmber..isAntiAlias = false;
+  void _claw(
+    Canvas canvas,
+    double leftX,
+    double leftDx,
+    double rightX,
+    double rightDx,
+  ) {
+    final paint = Paint()
+      ..color = AppTokens.accentAmber
+      ..isAntiAlias = false;
     canvas.drawRect(Rect.fromLTWH(leftX + leftDx, 79, 4, 8), paint);
     canvas.drawRect(Rect.fromLTWH(rightX + rightDx, 79, 4, 8), paint);
-  }
-
-  void _footer(Canvas canvas, double w, double h) {
-    _text(canvas, 'AUTO · LOCAL · OFFLINE', 12, h - 7, 6.5, AppTokens.ink4,
-        letterSpacing: 1);
-    _text(canvas, 'CYCLE 03 / 06', w - 12, h - 7, 6.5, AppTokens.ink4,
-        alignRight: true, letterSpacing: 1);
-    if (w >= 640) {
-      final tick = Paint()
-        ..color = AppTokens.brandCyan.withValues(alpha: 0.22)
-        ..isAntiAlias = false;
-      for (var x = 180.0; x < w - 150; x += 28) {
-        canvas.drawRect(Rect.fromLTWH(x, h - 10, 2, 3), tick);
-      }
-    }
   }
 
   void _text(

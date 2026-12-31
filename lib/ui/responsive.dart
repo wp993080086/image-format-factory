@@ -7,6 +7,13 @@ import 'app_tokens.dart';
 /// 覆盖直屏、阔屏、二折展开、三折叠单/双/三屏、平板与 PC/2in1。
 enum AppBreakpoint { compact, medium, unfolded, wide }
 
+/// 设计稿中的形态档位（窗口宽度驱动）：
+/// - [phone]：窄窗 / 单屏 / 阔直板（< 740vp，含三折叠双屏 712vp 的单栏回落）；
+/// - [dual]：双折叠展开 747vp 一档（740–960vp，左右 5:5）；
+/// - [tri]：三折叠三屏 1108vp 一档（960–1400vp，S1+S2 / S3 1/3）；
+/// - [pc]：PC/2in1 1642vp 一档（≥ 1400vp，画布 + 420 面板）。
+enum AppForm { phone, dual, tri, pc }
+
 AppBreakpoint appBreakpointOf(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < 600) return AppBreakpoint.compact;
@@ -15,12 +22,12 @@ AppBreakpoint appBreakpointOf(BuildContext context) {
   return AppBreakpoint.wide;
 }
 
-/// 近方形窗口（二折展开常见形态）：宽高比落在 0.85–1.35。
-bool isNearSquareWindow(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  if (size.height <= 0) return false;
-  final ratio = size.width / size.height;
-  return ratio >= 0.85 && ratio <= 1.35;
+AppForm appFormOf(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  if (width < 740) return AppForm.phone;
+  if (width < 960) return AppForm.dual;
+  if (width < 1400) return AppForm.tri;
+  return AppForm.pc;
 }
 
 /// 内容列最大宽度：窄屏/中屏保持全宽，宽屏适度限宽避免过长单行。
@@ -30,42 +37,123 @@ double appContentMaxWidth(AppBreakpoint breakpoint) => switch (breakpoint) {
   _ => double.infinity,
 };
 
-/// 编辑页在展开态是否采用左右分栏（画布在左、属性面板在右）。
-/// 阈值 760 覆盖二折展开（约 840–900vp）、三折叠多屏、平板与 PC 最小窗口。
-bool isWideEditorLayout(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= 760;
+/// 首页内容最大宽度：双折叠 699、三折叠 1040、PC 1280，单栏手机不限。
+double homeContentMaxWidth(BuildContext context) =>
+    switch (appFormOf(context)) {
+      AppForm.phone => double.infinity,
+      AppForm.dual => 699,
+      AppForm.tri => 1040,
+      AppForm.pc => 1280,
+    };
 
-/// 左右分栏时右侧属性面板宽度。
+/// 关于页内容最大宽度：手机 600，其余形态统一 1080。
+double aboutContentMaxWidth(BuildContext context) =>
+    appFormOf(context) == AppForm.phone ? 600 : 1080;
+
+/// 诊断日志内容最大宽度：手机 720 / 双折叠 1080 / 三折叠 1040 / PC 1100。
+double logsContentMaxWidth(BuildContext context) =>
+    switch (appFormOf(context)) {
+      AppForm.phone => 720,
+      AppForm.dual => 1080,
+      AppForm.tri => 1040,
+      AppForm.pc => 1100,
+    };
+
+/// 首页外边距（对应设计稿 .home-wrap）。
+EdgeInsets homePaddingOf(BuildContext context) => switch (appFormOf(context)) {
+  AppForm.phone => const EdgeInsets.fromLTRB(16, 14, 16, 16),
+  AppForm.dual => const EdgeInsets.symmetric(vertical: 22, horizontal: 24),
+  AppForm.tri => const EdgeInsets.symmetric(vertical: 18, horizontal: 34),
+  AppForm.pc => const EdgeInsets.symmetric(vertical: 26, horizontal: 42),
+};
+
+/// 关于页外边距（对应设计稿 .about-wrap）。
+EdgeInsets aboutPaddingOf(BuildContext context) => switch (appFormOf(context)) {
+  AppForm.phone => const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+  AppForm.dual => const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+  AppForm.tri => const EdgeInsets.symmetric(vertical: 20, horizontal: 30),
+  AppForm.pc => const EdgeInsets.symmetric(vertical: 26, horizontal: 40),
+};
+
+/// 诊断日志外边距（对应设计稿 .logs-wrap）。
+EdgeInsets logsPaddingOf(BuildContext context) => switch (appFormOf(context)) {
+  AppForm.phone ||
+  AppForm.dual => const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+  AppForm.tri => const EdgeInsets.symmetric(vertical: 16, horizontal: 26),
+  AppForm.pc => const EdgeInsets.symmetric(vertical: 20, horizontal: 34),
+};
+
+/// 首页横幅宽高比：阔直板与双折叠为 120 高横条，三折叠/PC 为 1040×170。
+double homeAnimationAspect(BuildContext context) =>
+    switch (appFormOf(context)) {
+      AppForm.phone => 390 / 120,
+      AppForm.dual => 699 / 120,
+      AppForm.tri || AppForm.pc => 1040 / 170,
+    };
+
+/// 编辑页在展开态是否采用左右分栏（画布在左、属性面板在右）。
+///
+/// 双折叠展开 747 起分栏；三折叠双屏 712 仍沿用手机单栏，PC 最小窗口 800 分栏。
+bool isWideEditorLayout(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 740;
+
+/// 左右分栏时右侧属性面板宽度：双折叠 50%、三折叠 1/3 屏宽、PC 420。
 double editorSidePanelWidth(double width) => switch (width) {
   >= 1400 => 420,
-  >= 960 => 380,
-  _ => 340,
+  >= 960 => width / 3,
+  _ => width / 2,
 };
 
-/// 首页功能网格列数：2 / 3 / 4 / 6。
-int homeGridColumns(AppBreakpoint breakpoint) => switch (breakpoint) {
-  AppBreakpoint.compact => 2,
-  AppBreakpoint.medium => 3,
-  AppBreakpoint.unfolded => 4,
-  AppBreakpoint.wide => 6,
+/// 分栏面板滚动区内边距（设计稿 .panel-scroll）。
+EdgeInsets editorPanelPadding(BuildContext context) =>
+    appFormOf(context) == AppForm.pc
+    ? const EdgeInsets.fromLTRB(24, 22, 24, 14)
+    : const EdgeInsets.fromLTRB(16, 16, 16, 12);
+
+/// 单栏堆叠面板内边距（设计稿 .stack-panel）。
+const EdgeInsets editorStackPanelPadding = EdgeInsets.fromLTRB(16, 12, 16, 10);
+
+/// 分栏页脚内边距（设计稿 .panel-footer）。
+EdgeInsets editorPanelFooterPadding(BuildContext context) =>
+    appFormOf(context) == AppForm.pc
+    ? const EdgeInsets.fromLTRB(24, 12, 24, 20)
+    : const EdgeInsets.fromLTRB(16, 10, 16, 16);
+
+/// 单栏堆叠页脚内边距（设计稿 .stack-footer）。
+const EdgeInsets editorStackFooterPadding = EdgeInsets.fromLTRB(16, 10, 16, 14);
+
+/// 应用栏高度：常规 50vp（鸿蒙稿 .dev-appbar），PC 52vp。
+double appBarHeightOf(BuildContext context) =>
+    appFormOf(context) == AppForm.pc ? 52 : 50;
+
+/// 首页功能网格列数：手机 / 双折叠 2 列，三折叠 / PC 3 列。
+int homeGridColumns(BuildContext context) => switch (appFormOf(context)) {
+  AppForm.phone || AppForm.dual => 2,
+  AppForm.tri || AppForm.pc => 3,
 };
 
-/// 首页顶部流水线横幅高度：横向铺满窗口，仅按断点小幅抬升，近方形屏不占半屏。
-double homeAnimationHeight(BuildContext context) {
-  final bp = appBreakpointOf(context);
-  final base = switch (bp) {
-    AppBreakpoint.compact => 120.0,
-    AppBreakpoint.medium => 140.0,
-    AppBreakpoint.unfolded => 160.0,
-    AppBreakpoint.wide => 180.0,
-  };
-  return isNearSquareWindow(context) ? base * 0.85 : base;
-}
+/// 尺寸页预览最大框（与设计稿 .image-frame 一致）：按目标宽高比在框内 contain。
+Size resizePreviewMaxSize(BuildContext context) => switch (appFormOf(context)) {
+  AppForm.phone => const Size(264, 352),
+  AppForm.dual => const Size(322, 429),
+  AppForm.tri => const Size(310, 413),
+  AppForm.pc => const Size(540, 720),
+};
+
+/// 导出页左侧预览框（设计稿 .image-frame.preview）；单栏形态不单独展示预览。
+Size? exportPreviewFrameSize(BuildContext context) =>
+    switch (appFormOf(context)) {
+      AppForm.phone => null,
+      AppForm.dual => const Size(280, 373),
+      AppForm.tri => const Size(310, 413),
+      AppForm.pc => const Size(440, 587),
+    };
 
 /// 编辑页通用布局：窄屏上下堆叠，宽屏左右分栏（左画布、右面板与页脚）。
 ///
-/// 折叠态切换时仅重排子树，编辑会话与控制器均保存在各页 State / Riverpod 中，不丢失。
-class AppEditorLayout extends StatelessWidget {
+/// 形态切换（单屏展开 / 折叠 / PC 窗口拖过阈值）时做淡出→重排→淡入过渡，
+/// 同一页面的 State 与 Riverpod 会话不重建；面板滚动位置由 PageStorage 保留。
+class AppEditorLayout extends StatefulWidget {
   const AppEditorLayout({
     super.key,
     required this.canvas,
@@ -78,47 +166,140 @@ class AppEditorLayout extends StatelessWidget {
   final Widget footer;
 
   @override
+  State<AppEditorLayout> createState() => _AppEditorLayoutState();
+}
+
+class _AppEditorLayoutState extends State<AppEditorLayout>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: AppTokens.durationFast,
+    value: 1,
+  );
+
+  /// 当前已生效的布局（true=左右分栏）。
+  bool? _split;
+
+  /// 窗口宽度变化后希望切换到的目标布局。
+  bool? _target;
+
+  bool _switching = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final target = isWideEditorLayout(context);
+    if (_split == null) {
+      _split = target;
+      _target = target;
+      return;
+    }
+    if (target != _target) {
+      _target = target;
+      if (!_switching) _runSwitch();
+    }
+  }
+
+  Future<void> _runSwitch() async {
+    final target = _target;
+    if (target == null || target == _split) return;
+    _switching = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _split = target);
+      _fade.value = 1;
+      _switching = false;
+      return;
+    }
+    await _fade.animateTo(
+      0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeIn,
+    );
+    if (!mounted) return;
+    if (_target == _split) {
+      await _fade.animateTo(
+        1,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+      );
+      _switching = false;
+      return;
+    }
+    setState(() => _split = _target);
+    await _fade.animateTo(
+      1,
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+    );
+    if (!mounted) return;
+    _switching = false;
+    if (_split != _target) _runSwitch();
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (isWideEditorLayout(context)) {
-      return Row(
+    final split = _split ?? isWideEditorLayout(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final Widget layout;
+    if (split) {
+      final panelWidth = editorSidePanelWidth(width);
+      layout = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: canvas),
+          Expanded(child: widget.canvas),
           SizedBox(
-            width: editorSidePanelWidth(MediaQuery.sizeOf(context).width),
+            width: panelWidth,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  // 右侧面板：安全区 + 16px 四周内边距，与设计规范一致
-                  child: SafeArea(
-                    bottom: false,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppTokens.spaceLg),
-                      child: panel,
-                    ),
-                  ),
-                ),
-                footer,
+                Expanded(child: widget.panel),
+                widget.footer,
               ],
             ),
           ),
         ],
       );
+    } else {
+      layout = Column(
+        children: [
+          Expanded(child: widget.canvas),
+          widget.panel,
+          widget.footer,
+        ],
+      );
     }
-    return Column(
-      children: [
-        Expanded(child: canvas),
-        panel,
-        footer,
-      ],
+    return AnimatedBuilder(
+      animation: _fade,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_fade.value);
+        return Opacity(
+          opacity: _fade.value,
+          child: Transform.scale(
+            scale: 0.992 + 0.008 * t,
+            alignment: Alignment.center,
+            child: child,
+          ),
+        );
+      },
+      child: layout,
     );
   }
 }
 
 /// 居中限宽的内容容器；保留原有手机布局，宽屏下不铺满整窗。
 class AppContent extends StatelessWidget {
-  const AppContent({super.key, required this.child, this.maxWidth, this.padding});
+  const AppContent({
+    super.key,
+    required this.child,
+    this.maxWidth,
+    this.padding,
+  });
 
   final Widget child;
   final double? maxWidth;
@@ -129,8 +310,12 @@ class AppContent extends StatelessWidget {
     final bp = appBreakpointOf(context);
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth ?? appContentMaxWidth(bp)),
-        child: padding == null ? child : Padding(padding: padding!, child: child),
+        constraints: BoxConstraints(
+          maxWidth: maxWidth ?? appContentMaxWidth(bp),
+        ),
+        child: padding == null
+            ? child
+            : Padding(padding: padding!, child: child),
       ),
     );
   }

@@ -18,11 +18,13 @@ class AppBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: '返回',
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
       icon: Transform.rotate(
         angle: math.pi,
         child: const LineDraw(
           LineIcon.chevronRight,
-          size: 22,
+          size: 21,
           color: AppTokens.ink2,
         ),
       ),
@@ -31,9 +33,41 @@ class AppBackButton extends StatelessWidget {
   }
 }
 
-/// 全局顶栏（design/shared.css `.appbar`）：银白渐变底 + 青→琥珀渐变细线。
+/// 顶栏右侧图标动作（设计稿 .dev-appbar .act .icon-btn：36×36、20 图标）。
+class AppBarActionButton extends StatelessWidget {
+  const AppBarActionButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    this.onPressed,
+    this.iconSize = 20,
+  });
+
+  final String tooltip;
+  final LineIcon icon;
+  final VoidCallback? onPressed;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      icon: LineDraw(
+        icon,
+        size: iconSize,
+        color: onPressed == null ? AppTokens.ink4 : AppTokens.ink2,
+      ),
+    );
+  }
+}
+
+/// 全局顶栏（design/HarmonyOS/harmony.css `.dev-appbar`）：
+/// 银白渐变底 + 青→琥珀渐变细线；PC 形态标题左对齐（桌面窗口惯例）。
 ///
-/// 所有页面共用，页面只传标题与右侧动作，不再各自复制渐变与描边。
+/// [height] 由页面按窗口宽度传入（常规 50vp、PC 52vp，见 [appBarHeightOf]）。
 class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AppAppBar({
     super.key,
@@ -41,7 +75,7 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.leading,
     this.automaticallyImplyLeading = true,
-    this.height = 54,
+    this.height = 50,
   });
 
   final String title;
@@ -55,20 +89,30 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pc = appFormOf(context) == AppForm.pc;
     return AppBar(
       automaticallyImplyLeading: automaticallyImplyLeading,
       leading: leading,
+      leadingWidth: pc ? 54 : 50,
       title: Text(
         title,
-        style: const TextStyle(
-          fontSize: 16.5,
-          fontWeight: FontWeight(650),
+        style: TextStyle(
+          fontSize: pc ? 16.5 : 16,
+          fontWeight: const FontWeight(650),
           color: AppTokens.ink1,
           letterSpacing: 0.4,
         ),
       ),
-      centerTitle: true,
-      actions: actions,
+      centerTitle: !pc,
+      titleSpacing: pc ? 4 : 0,
+      actions: actions == null
+          ? null
+          : [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+              ),
+            ],
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -502,12 +546,16 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// 统一底部面板：白底 + 顶部 1px 描边（裁剪 / 尺寸 / 标注共用）。
+/// 统一底部面板（裁剪 / 尺寸 / 标注 / 导出 / 批量共用）。
+///
+/// - 单栏堆叠（设计稿 .stack-panel）：顶部 1px 描边 + 左上渐隐品牌线；
+/// - 宽屏分栏（设计稿 .pane-panel）：左侧分隔线 + 竖向青→琥珀渐隐线，
+///   内容在面板内滚动，滚动位置通过 PageStorage 在形态切换时保留。
 class AppPanel extends StatelessWidget {
   const AppPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 15),
+    this.padding = editorStackPanelPadding,
   });
 
   final Widget child;
@@ -515,49 +563,84 @@ class AppPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 宽屏侧栏由 AppEditorLayout 统一提供背景、分隔线与内边距，这里直接透传
-    if (isWideEditorLayout(context)) return child;
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: appContentMaxWidth(appBreakpointOf(context)),
-        ),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFF7FAFB), Color(0xFFF0F4F6)],
-            ),
-            border: Border(top: BorderSide(color: AppTokens.line)),
+    if (isWideEditorLayout(context)) {
+      return Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF8FAFB), AppTokens.surface2],
           ),
-          child: Stack(
-            children: [
-              // 顶部左侧渐隐品牌线（.shot-panel::before）
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 1,
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 0.42,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppTokens.brandCyan,
-                          AppTokens.brandCyan.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
+          border: Border(left: BorderSide(color: AppTokens.line)),
+        ),
+        child: Stack(
+          children: [
+            // 左侧竖向渐隐线（.pane-panel::before）
+            const Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x992B8794),
+                      Color(0x002B8794),
+                      Color(0x002B8794),
+                      Color(0x61D3902F),
+                    ],
+                    stops: [0, 0.3, 0.7, 1],
                   ),
                 ),
               ),
-              Padding(padding: padding, child: child),
-            ],
-          ),
+            ),
+            SingleChildScrollView(
+              key: const PageStorageKey<String>('app-editor-panel'),
+              padding: editorPanelPadding(context),
+              child: child,
+            ),
+          ],
         ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF7FAFB), Color(0xFFF0F4F6)],
+        ),
+        border: Border(top: BorderSide(color: AppTokens.line)),
+      ),
+      child: Stack(
+        children: [
+          // 顶部左侧渐隐品牌线（.shot-panel::before）
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 1,
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.42,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppTokens.brandCyan,
+                      AppTokens.brandCyan.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(padding: padding, child: child),
+        ],
       ),
     );
   }
@@ -781,6 +864,7 @@ class AppListTile extends StatelessWidget {
     this.onTap,
     this.divider = false,
     this.iconColor,
+    this.verticalPadding = 13,
   });
 
   final IconData icon;
@@ -791,6 +875,9 @@ class AppListTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool divider;
   final Color? iconColor;
+
+  /// 行内上下间距（设计稿 .list-row 默认 13px，阔直板关于页压缩为 10px）。
+  final double verticalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -843,14 +930,14 @@ class AppListTile extends StatelessWidget {
               onTap: onTap,
               borderRadius: BorderRadius.circular(AppTokens.radiusXs),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
+                padding: EdgeInsets.symmetric(vertical: verticalPadding),
                 child: row,
               ),
             ),
           )
         else
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+            padding: EdgeInsets.symmetric(vertical: verticalPadding),
             child: row,
           ),
         if (divider)
@@ -1290,36 +1377,45 @@ class AppChoiceChip extends StatelessWidget {
             border: selected ? null : Border.all(color: AppTokens.lineStrong),
             boxShadow: selected ? AppTokens.glowCyan : null,
           ),
-          child: ChipTheme(
-            data: chipTheme.copyWith(
-              selectedColor: AppTokens.brandPrimary,
-              backgroundColor: Colors.transparent,
-              side: BorderSide.none,
-              labelStyle: TextStyle(
-                fontSize: dense ? 12 : 12.5,
-                color: textColor,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          // ChoiceChip 内部 Material 默认取 Theme.canvasColor 作为底色，
+          // 这里置透明，让外层渐变（选中品牌渐变 / 未选银白）透出来。
+          child: Theme(
+            data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
+            child: ChipTheme(
+              data: chipTheme.copyWith(
+                selectedColor: AppTokens.brandPrimary,
+                backgroundColor: Colors.transparent,
+                side: BorderSide.none,
+                labelStyle: TextStyle(
+                  fontSize: dense ? 12 : 12.5,
+                  color: textColor,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: dense ? 11 : 13,
+                  vertical: dense ? 7 : 8,
+                ),
               ),
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? 10 : AppTokens.spaceMd + 1,
-                vertical: AppTokens.spaceSm,
+              child: ChoiceChip(
+                label: Text(label),
+                selected: selected,
+                onSelected: onSelected,
+                avatar: icon == null
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 5),
+                        child: LineDraw(icon!, size: 15, color: textColor),
+                      ),
+                showCheckmark: false,
+                labelPadding: EdgeInsets.zero,
+                backgroundColor: Colors.transparent,
+                selectedColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
               ),
-            ),
-            child: ChoiceChip(
-              label: Text(label),
-              selected: selected,
-              onSelected: onSelected,
-              avatar: icon == null
-                  ? null
-                  : LineDraw(icon!, size: 15, color: textColor),
-              showCheckmark: false,
-              backgroundColor: Colors.transparent,
-              selectedColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              side: BorderSide.none,
-              shape: const StadiumBorder(),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
             ),
           ),
         ),
@@ -1645,12 +1741,17 @@ class AppSegmented<T> extends StatelessWidget {
     required this.selected,
     this.onChanged,
     this.bordered = false,
+    this.dense = false,
   });
 
   final List<({T value, String label})> segments;
   final T selected;
   final ValueChanged<T>? onChanged;
   final bool bordered;
+
+  /// 面板内紧凑样式（鸿蒙稿 .panel-scroll / .stack-panel .seg button）：
+  /// 上下 8px、字号 12.5px。
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -1708,6 +1809,7 @@ class AppSegmented<T> extends StatelessWidget {
                         label: segment.label,
                         active: segment.value == selected,
                         bordered: bordered,
+                        dense: dense,
                         onTap: onChanged == null
                             ? null
                             : () => onChanged!(segment.value),
@@ -1728,12 +1830,14 @@ class _SegmentButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.bordered,
+    required this.dense,
     this.onTap,
   });
 
   final String label;
   final bool active;
   final bool bordered;
+  final bool dense;
   final VoidCallback? onTap;
 
   @override
@@ -1743,13 +1847,13 @@ class _SegmentButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+        padding: EdgeInsets.symmetric(vertical: dense ? 8 : 9, horizontal: 4),
         child: Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: bordered ? 13 : 12.5,
+            fontSize: dense ? 12.5 : (bordered ? 13 : 12.5),
             fontWeight: active ? const FontWeight(660) : const FontWeight(520),
             color: active ? AppTokens.brandDeep : AppTokens.ink3,
           ),
@@ -2166,7 +2270,55 @@ class AppOutlineButton extends StatelessWidget {
   }
 }
 
-/// 功能页页脚（设计稿 .shot-footer）：pageBg 底 + 按钮行。
+/// 编辑页页脚容器（设计稿 .panel-footer / .stack-footer）。
+///
+/// 宽屏分栏时固定在右侧面板底部（渐变底 + 顶部分隔线）；单栏堆叠时贴在
+/// 页面底部（pageBg + 网格线顶边）。[stackedBorder] 为 false 时用于导出页
+/// 单栏贴底按钮（不画顶部分隔线，底部安全区 + 16）。
+class AppPanelFooter extends StatelessWidget {
+  const AppPanelFooter({
+    super.key,
+    required this.child,
+    this.stackedBorder = true,
+  });
+
+  final Widget child;
+  final bool stackedBorder;
+
+  @override
+  Widget build(BuildContext context) {
+    final split = isWideEditorLayout(context);
+    final BoxDecoration? decoration;
+    final EdgeInsets padding;
+    if (split) {
+      decoration = const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFAFCFD), Color(0xFFEFF3F6)],
+        ),
+        border: Border(top: BorderSide(color: Color(0x1F2B6474))),
+      );
+      padding = editorPanelFooterPadding(context);
+    } else if (stackedBorder) {
+      decoration = const BoxDecoration(
+        color: AppTokens.pageBg,
+        border: Border(top: BorderSide(color: Color(0x1A2B6474))),
+      );
+      padding = editorStackFooterPadding;
+    } else {
+      decoration = null;
+      padding = const EdgeInsets.fromLTRB(16, 0, 16, 16);
+    }
+    return Container(
+      decoration: decoration,
+      padding: padding,
+      child: SafeArea(top: false, child: child),
+    );
+  }
+}
+
+/// 功能页页脚（设计稿 .panel-footer / .stack-footer）：pageBg 底 + 按钮行。
 ///
 /// 编辑态为「重选（32% 描边）+ 导出（渐变）」；空态 [onReselect] 传 null、
 /// [onExport] 传 null 显示禁用导出（设计稿状态 A）。
@@ -2179,42 +2331,29 @@ class AppFooterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reselect = onReselect;
-    return Container(
-      color: AppTokens.pageBg,
-      // 左右 16px；底部为安全区 + 16px（SafeArea 在内侧叠加系统安全区）
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: appContentMaxWidth(appBreakpointOf(context)),
-            ),
-            child: reselect == null
-                ? GradientButton(onPressed: onExport, child: const Text('导出'))
-                : Row(
-                    children: [
-                      // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
-                      Expanded(
-                        flex: 32,
-                        child: AppOutlineButton(
-                          onPressed: reselect,
-                          child: const Text('重选'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 68,
-                        child: GradientButton(
-                          onPressed: onExport,
-                          child: const Text('导出'),
-                        ),
-                      ),
-                    ],
+    return AppPanelFooter(
+      child: reselect == null
+          ? GradientButton(onPressed: onExport, child: const Text('导出'))
+          : Row(
+              children: [
+                // 重选占 32%（设计稿 .btn-reselect flex 0 0 32%）
+                Expanded(
+                  flex: 32,
+                  child: AppOutlineButton(
+                    onPressed: reselect,
+                    child: const Text('重选'),
                   ),
-          ),
-        ),
-      ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 68,
+                  child: GradientButton(
+                    onPressed: onExport,
+                    child: const Text('导出'),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -2237,7 +2376,10 @@ Future<bool> showAppConfirmDialog(
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 26),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
+        // 设计稿 .confirm-dialog：PC 最大 360，其余 320
+        constraints: BoxConstraints(
+          maxWidth: appFormOf(context) == AppForm.pc ? 360 : 320,
+        ),
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
           decoration: BoxDecoration(
