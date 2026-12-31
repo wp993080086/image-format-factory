@@ -77,31 +77,32 @@ class _ExportPageState extends ConsumerState<ExportPage> {
         padding: EdgeInsets.zero,
         child: AppContent(
           child: switch (state.stage) {
-          EditorStage.empty => _EmptyView(
-            onPick: () => _controller.pickAndLoad(),
-          ),
-          EditorStage.detecting ||
-          EditorStage.decoding ||
-          EditorStage.exporting => _BusyView(state: state),
-          EditorStage.editable => _buildPanel(state),
-          EditorStage.done => ExportDoneView(
-            savedPath: state.exportedPath,
-            onContinue: () => _controller.continueEditing(),
-            onFinish: () {
-              // 结束本次会话：清空状态后一律回首页。
-              // 从功能页 push 进来时若 pop 回去，会看到一个已清空的编辑页。
-              _controller.reset();
-              context.go(AppRoutes.home);
-            },
-          ),
-          _ => ExportFailureView(
-            state: state,
-            onRetryImport: () => _controller.pickAndLoad(),
-            onBackToPanel: () => _controller.continueEditing(),
-            onRetryExport: () =>
-                ref.read(exportParamsProvider(_feature).notifier).startExport(),
-          ),
-        },
+            EditorStage.empty => _EmptyView(
+              onPick: () => _controller.pickAndLoad(),
+            ),
+            EditorStage.detecting ||
+            EditorStage.decoding ||
+            EditorStage.exporting => _BusyView(state: state),
+            EditorStage.editable => _buildPanel(state),
+            EditorStage.done => ExportDoneView(
+              savedPath: state.exportedPath,
+              onContinue: () => _controller.continueEditing(),
+              onFinish: () {
+                // 结束本次会话：清空状态后一律回首页。
+                // 从功能页 push 进来时若 pop 回去，会看到一个已清空的编辑页。
+                _controller.reset();
+                context.go(AppRoutes.home);
+              },
+            ),
+            _ => ExportFailureView(
+              state: state,
+              onRetryImport: () => _controller.pickAndLoad(),
+              onBackToPanel: () => _controller.continueEditing(),
+              onRetryExport: () => ref
+                  .read(exportParamsProvider(_feature).notifier)
+                  .startExport(),
+            ),
+          },
         ),
       ),
     );
@@ -116,9 +117,9 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     // 不展示原尺寸/文件体积，也不提供还原入口
     if (widget.source != null) {
       final output = outputSize(state);
-      return ListView(
-        padding: const EdgeInsets.all(AppTokens.spaceLg),
-        children: [
+      return ExportParamsSection(
+        feature: _feature,
+        leading: [
           AppCard(
             child: AppImageTile(
               previewPng: _editedThumb ?? state.decoded!.previewPng,
@@ -131,20 +132,23 @@ class _ExportPageState extends ConsumerState<ExportPage> {
               trailing: IconButton(
                 tooltip: '移除图片',
                 onPressed: _controller.reset,
-                icon: const Icon(Icons.close, size: 19, color: AppTokens.ink3),
+                icon: const LineDraw(
+                  LineIcon.close,
+                  size: 19,
+                  color: AppTokens.ink3,
+                ),
               ),
             ),
           ),
-          ExportParamsSection(feature: _feature),
         ],
       );
     }
 
     // 独立导出会话（格式转换/图片压缩）：原图卡片 + 裁剪/尺寸告知卡
     final cropArea = state.crop?.toArea();
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.spaceLg),
-      children: [
+    return ExportParamsSection(
+      feature: _feature,
+      leading: [
         AppCard(
           child: AppImageTile(
             previewPng: state.decoded!.previewPng,
@@ -156,7 +160,11 @@ class _ExportPageState extends ConsumerState<ExportPage> {
             trailing: IconButton(
               tooltip: '移除图片',
               onPressed: _controller.reset,
-              icon: const Icon(Icons.close, size: 19, color: AppTokens.ink3),
+              icon: const LineDraw(
+                LineIcon.close,
+                size: 19,
+                color: AppTokens.ink3,
+              ),
             ),
           ),
         ),
@@ -165,9 +173,9 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           const SizedBox(height: AppTokens.spaceLg),
           AppCard(
             child: AppListTile(
-              icon: state.cropShape == CropShape.circle
-                  ? Icons.circle_outlined
-                  : Icons.crop,
+              lineIcon: state.cropShape == CropShape.circle
+                  ? LineIcon.circle
+                  : LineIcon.crop,
               title:
                   '已裁剪 ${cropArea.width} × ${cropArea.height}'
                   '${state.cropShape == CropShape.circle ? '（圆形）' : ''}',
@@ -184,7 +192,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           const SizedBox(height: AppTokens.spaceLg),
           AppCard(
             child: AppListTile(
-              icon: Icons.photo_size_select_large,
+              lineIcon: LineIcon.resize,
               title:
                   '已调整为 ${state.resize!.width} × ${state.resize!.height}'
                   '（${state.resize!.mode.label}）',
@@ -196,7 +204,6 @@ class _ExportPageState extends ConsumerState<ExportPage> {
             ),
           ),
         ],
-        ExportParamsSection(feature: _feature),
       ],
     );
   }
@@ -359,10 +366,17 @@ Uint8List? editedThumbIsolate(
 /// 导出页与裁剪导出页共用同一套交互；参数与预估结果存于
 /// exportParamsProvider，导出失败后的「重试」可复用同一份参数再次导出。
 class ExportParamsSection extends ConsumerStatefulWidget {
-  const ExportParamsSection({super.key, required this.feature});
+  const ExportParamsSection({
+    super.key,
+    required this.feature,
+    this.leading = const [],
+  });
 
   /// 绑定的编辑会话。
   final EditorFeature feature;
+
+  /// 随参数一起滚动的顶部内容（导出页顶部图片卡等）。
+  final List<Widget> leading;
 
   @override
   ConsumerState<ExportParamsSection> createState() =>
@@ -411,6 +425,19 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
       if (imported.hasHdrGainMap) 'HDR Vivid 不会保留',
     ];
 
+    final submit = GradientButton.icon(
+      // 无可生成尺寸时禁用：否则会以「缩小尺寸」的错误文案失败
+      onPressed: target == ImageFormat.ico && icoSelected.isEmpty
+          ? null
+          : notifier.startExport,
+      icon: const LineDraw(LineIcon.download, size: 18, color: Colors.white),
+      label: Text(
+        target == ImageFormat.ico
+            ? '导出 ICO（${icoSelected.length} 个尺寸）'
+            : '导出 ${target.displayName}',
+      ),
+    );
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
@@ -423,156 +450,148 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: AppTokens.spaceLg),
-            const SectionLabel('输出格式'),
-            AppChipGroup<ImageFormat>(
-              values: allowed,
-              labelOf: (format) => format.displayName,
-              selected: target,
-              onSelected: (format) {
-                // ChoiceChip 再点已选项仍会回调；生效格式没变就不重复编码体积。
-                if (format == target) return;
-                notifier.setFormat(format);
-              },
-            ),
-            if (target == ImageFormat.jpeg) ...[
-              const SizedBox(height: AppTokens.spaceLg),
-              AppCard(
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 13),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _qualityControl(params, notifier),
-                    const SizedBox(height: AppTokens.spaceSm),
-                    Text('色度抽样', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: AppTokens.spaceSm),
-                    AppSegmented<JpegChromaOption>(
-                      segments: [
-                        for (final option in JpegChromaOption.values)
-                          (
-                            value: option,
-                            label: option == JpegChromaOption.yuv420
-                                ? '体积优先'
-                                : '保留色彩',
-                          ),
-                      ],
-                      selected: params.jpegChroma,
-                      onChanged: notifier.setJpegChroma,
+                    ...widget.leading,
+                    const SizedBox(height: AppTokens.spaceLg),
+                    const SectionLabel('输出格式'),
+                    AppChipGroup<ImageFormat>(
+                      values: allowed,
+                      labelOf: (format) => format.displayName,
+                      selected: target,
+                      onSelected: (format) {
+                        // ChoiceChip 再点已选项仍会回调；生效格式没变就不重复编码体积。
+                        if (format == target) return;
+                        notifier.setFormat(format);
+                      },
                     ),
-                    const SizedBox(height: AppTokens.spaceXs),
-                    Text(
-                      '${params.jpegChroma.label} · ${params.jpegChroma.description}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (target == ImageFormat.webp) ...[
-              const SizedBox(height: AppTokens.spaceLg),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _qualityControl(params, notifier),
-                    const SizedBox(height: AppTokens.spaceXs),
-                    Text(
-                      'WebP 质量参数与 JPEG 一致：1 体积最小，100 画质最好；'
-                      '支持透明通道，同画质下通常比 JPEG 小',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (target == ImageFormat.png) ...[
-              const SizedBox(height: AppTokens.spaceLg),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppSliderField(
-                      label: '压缩级别',
-                      value: params.pngLevel.toDouble(),
-                      min: 0,
-                      max: 9,
-                      divisions: 9,
-                      onChanged: (value) => notifier.setPngLevel(value.round()),
-                      onChangeEnd: (_) => notifier.scheduleEstimate(),
-                    ),
-                    Text(
-                      '0 = 不压缩最快，9 = 最高压缩最慢；无损，不影响画质',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppTokens.spaceSm),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: params.pngPalette && !hasSemiTransparent,
-                      onChanged: hasSemiTransparent
-                          ? null
-                          : (value) => notifier.setPngPalette(value),
-                      title: const Text('调色板压缩（PNG8）'),
-                      subtitle: Text(
-                        hasSemiTransparent
-                            ? '源图含半透明像素，PNG8 会把半透明压成硬边，已禁用'
-                            : '最多 256 色，有损，体积显著减小',
+                    if (target == ImageFormat.jpeg) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _qualityControl(params, notifier),
+                            const SectionLabel('色度抽样', top: 10, bottom: 7),
+                            AppSegmented<JpegChromaOption>(
+                              segments: [
+                                for (final option in JpegChromaOption.values)
+                                  (
+                                    value: option,
+                                    label: option == JpegChromaOption.yuv420
+                                        ? '体积优先'
+                                        : '保留色彩',
+                                  ),
+                              ],
+                              selected: params.jpegChroma,
+                              onChanged: notifier.setJpegChroma,
+                            ),
+                            const SizedBox(height: AppTokens.spaceXs),
+                            Text(
+                              '${params.jpegChroma.label} · ${params.jpegChroma.description}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
                       ),
+                    ],
+                    if (target == ImageFormat.webp) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _qualityControl(params, notifier),
+                            const SizedBox(height: AppTokens.spaceXs),
+                            Text(
+                              'WebP 质量参数与 JPEG 一致：1 体积最小，100 画质最好；'
+                              '支持透明通道，同画质下通常比 JPEG 小',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (target == ImageFormat.png) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppSliderField(
+                              label: '压缩级别',
+                              value: params.pngLevel.toDouble(),
+                              min: 0,
+                              max: 9,
+                              divisions: 9,
+                              onChanged: (value) =>
+                                  notifier.setPngLevel(value.round()),
+                              onChangeEnd: (_) => notifier.scheduleEstimate(),
+                            ),
+                            Text(
+                              '0 = 不压缩最快，9 = 最高压缩最慢；无损，不影响画质',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: AppTokens.spaceSm),
+                            AppSwitchRow(
+                              title: '调色板压缩（PNG8）',
+                              subtitle: hasSemiTransparent
+                                  ? '源图含半透明像素，PNG8 会把半透明压成硬边，已禁用'
+                                  : '最多 256 色，有损，体积显著减小',
+                              value: params.pngPalette && !hasSemiTransparent,
+                              onChanged: hasSemiTransparent
+                                  ? null
+                                  : (value) => notifier.setPngPalette(value),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (target == ImageFormat.ico) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      _IcoSizeSection(
+                        width: size.width,
+                        height: size.height,
+                        selected: icoSelected,
+                        onToggle: (option, on) =>
+                            notifier.toggleIcoSize(option, on, icoSelected),
+                      ),
+                    ],
+                    if (target == ImageFormat.gif &&
+                        imported.isAnimated &&
+                        ref.read(capabilitiesProvider).animatedReencode) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      AppCard(
+                        child: AppSwitchRow(
+                          title: '导出为动图',
+                          subtitle: '保留源 GIF 的帧序与延时；关闭则只导出首帧',
+                          value: params.exportAnimation,
+                          onChanged: (value) =>
+                              notifier.setExportAnimation(value),
+                        ),
+                      ),
+                    ],
+                    for (final hint in hints) ...[
+                      const SizedBox(height: AppTokens.spaceMd),
+                      AppHintBar(text: hint),
+                    ],
+                    const SizedBox(height: AppTokens.spaceLg),
+                    EstimateBar(
+                      estimate: params.estimate,
+                      estimating: params.estimating,
+                      sourceBytes: imported.bytes.length,
                     ),
                   ],
                 ),
               ),
-            ],
-            if (target == ImageFormat.ico) ...[
-              const SizedBox(height: AppTokens.spaceLg),
-              _IcoSizeSection(
-                width: size.width,
-                height: size.height,
-                selected: icoSelected,
-                onToggle: (option, on) =>
-                    notifier.toggleIcoSize(option, on, icoSelected),
-              ),
-            ],
-            if (target == ImageFormat.gif &&
-                imported.isAnimated &&
-                ref.read(capabilitiesProvider).animatedReencode) ...[
-              const SizedBox(height: AppTokens.spaceLg),
-              AppCard(
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: params.exportAnimation,
-                  onChanged: (value) => notifier.setExportAnimation(value),
-                  title: const Text('导出为动图'),
-                  subtitle: const Text('保留源 GIF 的帧序与延时；关闭则只导出首帧'),
-                ),
-              ),
-            ],
-            for (final hint in hints) ...[
-              const SizedBox(height: AppTokens.spaceMd),
-              AppHintBar(text: hint),
-            ],
-            const SizedBox(height: AppTokens.spaceLg),
-            EstimateBar(
-              estimate: params.estimate,
-              estimating: params.estimating,
-              sourceBytes: imported.bytes.length,
             ),
-            const SizedBox(height: AppTokens.spaceSm),
-            GradientButton.icon(
-              // 无可生成尺寸时禁用：否则会以「缩小尺寸」的错误文案失败
-              onPressed: target == ImageFormat.ico && icoSelected.isEmpty
-                  ? null
-                  : notifier.startExport,
-              icon: const LineDraw(
-                LineIcon.download,
-                size: 18,
-                color: Colors.white,
-              ),
-              label: Text(
-                target == ImageFormat.ico
-                    ? '导出 ICO（${icoSelected.length} 个尺寸）'
-                    : '导出 ${target.displayName}',
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: submit,
             ),
           ],
         ),
@@ -717,9 +736,12 @@ class _EstimateBarState extends State<EstimateBar> {
         curve: Curves.easeOutCubic,
         builder: (context, v, _) => Text(
           '约 ${formatBytes(v.round())}',
-          style: theme.textTheme.titleSmall?.copyWith(
+          style: const TextStyle(
+            fontSize: 15,
             color: AppTokens.brandDeep,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight(730),
+            fontFamily: AppTokens.monoFontFamily,
+            fontFamilyFallback: AppTokens.monoFontFallback,
           ),
         ),
       );
@@ -738,7 +760,14 @@ class _EstimateBarState extends State<EstimateBar> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text('预估体积', style: theme.textTheme.titleSmall),
+                const Text(
+                  '预估体积',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight(660),
+                    color: AppTokens.ink1,
+                  ),
+                ),
                 const Spacer(),
                 // 固定高度：光带与文字行高不一致时避免切换期高度跳动
                 SizedBox(height: 22, child: Center(child: valueText)),
@@ -795,27 +824,41 @@ class _EstimateShimmer extends StatefulWidget {
 
 class _EstimateShimmerState extends State<_EstimateShimmer>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..repeat();
+  AnimationController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1200),
+      )..repeat();
+    }
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return widget.child;
     return AnimatedBuilder(
-      animation: _controller,
+      animation: controller,
       child: widget.child,
       builder: (context, child) {
         return ShaderMask(
           blendMode: BlendMode.srcATop,
           shaderCallback: (bounds) {
-            final dx = bounds.width * (_controller.value * 2 - 1);
+            final dx = bounds.width * (controller.value * 2 - 1);
             return const LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
@@ -942,45 +985,65 @@ class _EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 设计稿（export.html 状态 A）：选图卡 + 格式 chips + 参数卡 + 占位预估
-    // + 导出按钮；控件一律按正常样式渲染（无禁用态），
+    // + 底部贴底的导出按钮；控件一律按正常样式渲染（无禁用态），
     // 未选图时点按统一 toast 拦截
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.spaceLg),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppCard(
-          padding: const EdgeInsets.all(14),
-          child: AppPickEmpty(
-            message: '选择一张图片转换格式',
-            height: 96,
-            bordered: false,
-            onTap: onPick,
-          ),
-        ),
-        const SizedBox(height: AppTokens.spaceMd),
-        const SectionLabel('输出格式'),
-        PickBlockTap(
-          child: AppChipGroup<String>(
-            values: const ['JPEG', 'PNG', 'BMP', 'WebP', 'ICO', 'TIFF', 'GIF'],
-            labelOf: (name) => name,
-            selected: 'JPEG',
-            onSelected: (_) {},
-          ),
-        ),
-        const SizedBox(height: AppTokens.spaceMd),
-        // 参数卡（质量滑条 / 色度胶囊）与 chips、导出按钮一样，未选图时统一 toast 拦截
-        const PickBlockTap(child: _EmptyParamsCard()),
-        const SizedBox(height: 13),
-        const _EstimatePlaceholder(),
-        const SizedBox(height: AppTokens.spaceSm),
-        PickBlockTap(
-          child: GradientButton.icon(
-            onPressed: () {},
-            icon: const LineDraw(
-              LineIcon.download,
-              size: 18,
-              color: Colors.white,
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: AppPickEmpty(
+                    message: '选择一张图片转换格式',
+                    height: 96,
+                    bordered: false,
+                    onTap: onPick,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const SectionLabel('输出格式'),
+                PickBlockTap(
+                  child: AppChipGroup<String>(
+                    values: const [
+                      'JPEG',
+                      'PNG',
+                      'BMP',
+                      'WebP',
+                      'ICO',
+                      'TIFF',
+                      'GIF',
+                    ],
+                    labelOf: (name) => name,
+                    selected: 'JPEG',
+                    onSelected: (_) {},
+                  ),
+                ),
+                const SizedBox(height: 13),
+                // 参数卡（质量滑条 / 色度胶囊）未选图时统一 toast 拦截
+                const PickBlockTap(child: _EmptyParamsCard()),
+                const SizedBox(height: 13),
+                const _EstimatePlaceholder(),
+              ],
             ),
-            label: const Text('导出 JPEG'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: PickBlockTap(
+            child: GradientButton.icon(
+              onPressed: () {},
+              icon: const LineDraw(
+                LineIcon.download,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: const Text('导出 JPEG'),
+            ),
           ),
         ),
       ],
@@ -1007,16 +1070,7 @@ class _EmptyParamsCard extends StatelessWidget {
             divisions: 99,
             valueText: '85',
           ),
-          Text(
-            '色度抽样',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: AppTokens.ink3,
-            ),
-          ),
-          SizedBox(height: AppTokens.spaceSm),
+          SectionLabel('色度抽样', top: 10, bottom: 7),
           AppSegmented<String>(
             segments: [
               (value: 'yuv420', label: '体积优先'),
@@ -1059,7 +1113,7 @@ class _EstimatePlaceholder extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight(660),
-                    color: AppTokens.brandDeep,
+                    color: AppTokens.ink1,
                   ),
                 ),
                 Spacer(),
@@ -1069,6 +1123,8 @@ class _EstimatePlaceholder extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight(730),
                     color: AppTokens.brandDeep,
+                    fontFamily: AppTokens.monoFontFamily,
+                    fontFamilyFallback: AppTokens.monoFontFallback,
                   ),
                 ),
               ],
@@ -1096,8 +1152,8 @@ const Decoration _estimateDecoration = BoxDecoration(
     end: Alignment.bottomRight,
     colors: [Color(0x172B8794), Color(0x14D3902F)],
   ),
-  borderRadius: BorderRadius.all(Radius.circular(16)),
-  border: Border.fromBorderSide(BorderSide(color: Color(0x4D2B8794))),
+  borderRadius: BorderRadius.all(Radius.circular(AppTokens.radiusMd)),
+  border: Border.fromBorderSide(BorderSide(color: Color(0x472B8794))),
 );
 
 class _BusyView extends StatelessWidget {
