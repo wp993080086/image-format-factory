@@ -28,12 +28,12 @@
       <span class="idx">4 FORMS × 8 PAGES</span>
     </div>
     <h2>鸿蒙多形态适配设计稿 <small>ONE DESIGN SYSTEM · FOUR FORM FACTORS</small></h2>
-    <p>沿用 <code>design/*.html</code> 的设计令牌与组件（冷银白面板 · 深青灰渐变 · 琥珀仪表读数），为 <strong>阔直板 / 双折叠 / 三折叠 / PC</strong> 四种形态绘制全部 8 个页面（首页、裁剪、尺寸与比例、格式转换、标注、批量处理、关于、诊断日志）的适配稿。两处折叠形态在铰链位置保留 <strong>20vp 空白间隔</strong>，文字、控件与操作把手不跨折痕；三折叠的画布占用左侧两块屏（S1 + S2 合并），S3 为操作面板。</p>
+    <p>沿用 <code>design/*.html</code> 的设计令牌与组件（冷银白面板 · 深青灰渐变 · 琥珀仪表读数），为 <strong>阔直板 / 双折叠 / 三折叠 / PC</strong> 四种形态绘制全部 8 个页面（首页、裁剪、尺寸与比例、格式转换、标注、批量处理、关于、诊断日志）的适配稿。折叠形态分栏按屏幕直接相接，不预留铰链空白带；三折叠的画布占用左侧两块屏（S1 + S2 合并），S3 为操作面板。</p>
     <div class="hh-specs">
       <span class="spec-pill"><b>断点</b> compact &lt;600 · medium 600–960 · unfolded 960–1400 · wide ≥1400</span>
-      <span class="spec-pill amber"><b>铰链留白</b> 20vp · 不放置文字 / 控件 / 把手</span>
+      <span class="spec-pill amber"><b>折叠分栏</b> 直接相接 · 不预留铰链带</span>
       <span class="spec-pill"><b>双折叠</b> 左右 5:5 等分</span>
-      <span class="spec-pill"><b>三折叠</b> S1+S2 画布 ≈729 · S3 面板 ≈359</span>
+      <span class="spec-pill"><b>三折叠</b> S1+S2 画布 ≈739 · S3 面板 ≈369</span>
       <span class="spec-pill"><b>PC</b> 画布 + 420 面板 · 内容限宽 1280</span>
     </div>
   </section>
@@ -64,16 +64,16 @@
         <div class="body">
           <span class="idx-no">FORM 02 / 04 · 2240×2440 px @3x</span>
           <h3>双折叠 <small>DUAL-FOLD · 展开态</small></h3>
-          <p>Mate X6 展开态 747 × 813 vp（medium）。工作页左右 5:5 等分：左画布 363.5vp + 中缝铰链留白 20vp + 右操作面板 363.5vp；首页 / 关于 / 日志按左右两屏分列，同样避开中缝。</p>
-          <div class="mini"><span class="mini-tag">747 × 813 vp</span><span class="mini-tag">左右 5:5</span><span class="mini-tag">铰链留白 20vp</span><span class="mini-tag">两屏分列</span></div>
+          <p>Mate X6 展开态 747 × 813 vp（medium）。首页同阔直板：横向满宽 banner（传送带加长、机器人居中）+ 2 列功能卡；工作页左右 5:5 等分（左画布 373.5vp / 右面板 373.5vp，直接相接）；关于 / 批量空态按左右两屏分列。</p>
+          <div class="mini"><span class="mini-tag">747 × 813 vp</span><span class="mini-tag">左右 5:5</span><span class="mini-tag">首页 2 列</span><span class="mini-tag">两屏分列</span></div>
           <div class="schematic" style="margin-top:12px">
             <div class="sch-box">
               <div class="sch dual">
-                <div class="cell canvas">画布 363.5</div>
-                <div class="hinge-ind"></div>
-                <div class="cell panel">操作面板 363.5</div>
+                <div class="cell canvas">画布 373.5</div>
+                
+                <div class="cell panel">操作面板 373.5</div>
               </div>
-              <div class="sch-cap">5:5 等分 · 中缝铰链 20vp 留白</div>
+              <div class="sch-cap">5:5 等分 · 左右直接相接</div>
             </div>
           </div>
         </div>
@@ -84,18 +84,18 @@
         <div class="body">
           <span class="idx-no">FORM 03 / 04 · 3184×2232 px @3x</span>
           <h3>三折叠 <small>TRI-FOLD · 三屏展开</small></h3>
-          <p>Mate XT 展开态 1108 × 776 vp（unfolded）。画布占用左侧两块屏 S1 + S2（≈729vp 合并大画布），S3（≈359vp）为操作面板；两条铰链各留 20vp 空白间隔，图像 / 选区 / 标注落在 S2 单屏内，不跨折痕。</p>
-          <div class="mini"><span class="mini-tag">1108 × 776 vp</span><span class="mini-tag">S1+S2 画布 ≈729</span><span class="mini-tag">S3 面板 ≈359</span><span class="mini-tag">铰链 2 × 20vp</span></div>
+          <p>Mate XT 展开态 1108 × 776 vp（unfolded）。画布占用左侧两块屏 S1 + S2（≈739vp 合并大画布），S3（≈369vp）为操作面板，三屏直接相接；图像 / 选区 / 标注落在 S2 单屏内。</p>
+          <div class="mini"><span class="mini-tag">1108 × 776 vp</span><span class="mini-tag">S1+S2 画布 ≈739</span><span class="mini-tag">S3 面板 ≈369</span><span class="mini-tag">三屏等分</span></div>
           <div class="schematic" style="margin-top:12px">
             <div class="sch-box">
               <div class="sch tri">
                 <div class="cell canvas">画布 S1</div>
-                <div class="hinge-ind"></div>
+                
                 <div class="cell canvas">画布 S2</div>
-                <div class="hinge-ind"></div>
+                
                 <div class="cell panel">面板 S3</div>
               </div>
-              <div class="sch-cap">S1 + S2 合并画布 ≈728.7 · S3 操作面板 ≈359.3</div>
+              <div class="sch-cap">S1 + S2 合并画布 ≈738.7 · S3 操作面板 ≈369.3</div>
             </div>
           </div>
         </div>
@@ -124,9 +124,9 @@
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
         <div class="body">
           <span class="idx-no">SPEC · ADAPTIVE RULES</span>
-          <h3>适配规范 <small>BREAKPOINTS · HINGE SAFE AREA · PAGE MATRIX</small></h3>
-          <p>断点与窗口尺寸、铰链留白规则（20vp）、四种形态的分栏与内容限宽、8 个页面 × 4 种形态适配矩阵、状态保持与交互约定，以及与现有 <code>responsive.dart</code> 的映射差异。</p>
-          <div class="mini"><span class="mini-tag">断点表</span><span class="mini-tag">分栏示意</span><span class="mini-tag">铰链安全区</span><span class="mini-tag">页面矩阵</span><span class="mini-tag">交互约定</span></div>
+          <h3>适配规范 <small>BREAKPOINTS · LAYOUT · PAGE MATRIX</small></h3>
+          <p>断点与窗口尺寸、折叠分栏规则（直接相接）、四种形态的分栏与内容限宽、8 个页面 × 4 种形态适配矩阵、状态保持与交互约定，以及与现有 <code>responsive.dart</code> 的映射差异。</p>
+          <div class="mini"><span class="mini-tag">断点表</span><span class="mini-tag">分栏示意</span><span class="mini-tag">分屏规则</span><span class="mini-tag">页面矩阵</span><span class="mini-tag">交互约定</span></div>
         </div>
       </a>
     </div>
@@ -140,9 +140,9 @@
         <tbody>
           <tr><td class="mono">wide-phone.html</td><td>阔直板 · 8 个页面（裁剪 / 尺寸 / 标注含确认态，批量含四态）</td><td class="mono">440 × 744 vp</td></tr>
           <tr><td class="mono">dual-fold.html</td><td>双折叠展开态 · 8 个页面 · 左右 5:5 · 中缝 20vp 留白</td><td class="mono">747 × 813 vp</td></tr>
-          <tr><td class="mono">tri-fold.html</td><td>三折叠展开态 · 8 个页面 · S1+S2 画布 / S3 面板 · 双铰链 20vp</td><td class="mono">1108 × 776 vp</td></tr>
+          <tr><td class="mono">tri-fold.html</td><td>三折叠展开态 · 8 个页面 · S1+S2 画布 / S3 面板 · 三屏等分直接相接</td><td class="mono">1108 × 776 vp</td></tr>
           <tr><td class="mono">pc.html</td><td>PC 窗口 · 8 个页面 · 画布 + 420 面板 · 内容限宽 1280</td><td class="mono">1642 × 1094 vp（展示缩放 80%）</td></tr>
-          <tr><td class="mono">adaptive.html</td><td>适配规范：断点、分栏、铰链安全区、页面适配矩阵、交互约定</td><td class="mono">—</td></tr>
+          <tr><td class="mono">adaptive.html</td><td>适配规范：断点、分栏与分屏规则、页面适配矩阵、交互约定</td><td class="mono">—</td></tr>
           <tr><td class="mono">harmony.css</td><td>鸿蒙多形态框架与专有组件样式（基础令牌复用 ../shared.css）</td><td class="mono">—</td></tr>
         </tbody>
       </table>
