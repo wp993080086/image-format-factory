@@ -275,7 +275,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppTokens.spaceLg),
+    this.padding = const EdgeInsets.all(18),
     this.tinted = false,
     this.margin,
   });
@@ -290,19 +290,29 @@ class AppCard extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: BoxDecoration(
-        color: tinted ? null : AppTokens.surface1,
         borderRadius: BorderRadius.circular(AppTokens.radiusMd),
         border: Border.all(
           color: tinted
-              ? AppTokens.brandCyan.withValues(alpha: 0.22)
+              ? AppTokens.brandCyan.withValues(alpha: 0.34)
               : AppTokens.line,
         ),
         boxShadow: AppTokens.shadows,
         gradient: tinted
             ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [AppTokens.tintCyan, AppTokens.tintAmber],
               )
-            : null,
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFDFEFE),
+                  Color(0xFFF6F9FA),
+                  Color(0xFFEFF4F6),
+                ],
+                stops: [0, 0.6, 1],
+              ),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -345,29 +355,45 @@ class AppHintBar extends StatelessWidget {
   }
 }
 
-/// 分组标题：小号、大字距、三级文本色。
+/// 分组标题（设计稿 .section-title）：渐变竖条 + 小号大字距三级文本。
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.bottom = AppTokens.spaceSm});
+  const SectionLabel(
+    this.text, {
+    super.key,
+    this.top = AppTokens.spaceXs,
+    this.bottom = 11,
+  });
 
   final String text;
+  final double top;
   final double bottom;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(
-        left: AppTokens.spaceXs,
-        top: AppTokens.spaceXs,
-        bottom: bottom,
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: AppTokens.ink3,
-          letterSpacing: 0.6,
-        ),
+      padding: EdgeInsets.only(left: 2, top: top, bottom: bottom),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 4,
+            height: 11,
+            decoration: BoxDecoration(
+              gradient: AppTokens.brandGradient,
+              borderRadius: BorderRadius.circular(1),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppTokens.ink3,
+              letterSpacing: 1.6,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -481,15 +507,11 @@ class AppPanel extends StatelessWidget {
   const AppPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppTokens.spaceLg),
-    this.grid = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 15),
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-
-  /// 操作区底纹：为 true 时面板内铺 20px 网格（裁剪/尺寸/标注页）。
-  final bool grid;
 
   @override
   Widget build(BuildContext context) {
@@ -502,24 +524,37 @@ class AppPanel extends StatelessWidget {
         ),
         child: Container(
           decoration: const BoxDecoration(
-            color: AppTokens.surface1,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF7FAFB), Color(0xFFF0F4F6)],
+            ),
             border: Border(top: BorderSide(color: AppTokens.line)),
           ),
           child: Stack(
             children: [
-              if (grid)
-                const Positioned.fill(
-                  child: IgnorePointer(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 1),
-                      child: AppScreenGrid(),
+              // 顶部左侧渐隐品牌线（.shot-panel::before）
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 1,
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 0.42,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppTokens.brandCyan,
+                          AppTokens.brandCyan.withValues(alpha: 0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              SafeArea(
-                top: false,
-                child: Padding(padding: padding, child: child),
               ),
+              Padding(padding: padding, child: child),
             ],
           ),
         ),
@@ -701,11 +736,13 @@ class AppIconBadge extends StatelessWidget {
   const AppIconBadge(
     this.icon, {
     super.key,
+    this.lineIcon,
     this.size = 42,
-    this.color = AppTokens.brandPrimary,
+    this.color = AppTokens.brandCyan,
   });
 
   final IconData icon;
+  final LineIcon? lineIcon;
   final double size;
   final Color color;
 
@@ -720,10 +757,14 @@ class AppIconBadge extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [AppTokens.tintCyan, AppTokens.tintAmber],
         ),
-        borderRadius: BorderRadius.circular(AppTokens.radiusSm + 1),
-        border: Border.all(color: AppTokens.brandCyan.withValues(alpha: 0.14)),
+        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+        border: Border.all(color: AppTokens.brandCyan.withValues(alpha: 0.24)),
       ),
-      child: Icon(icon, size: size * 0.5, color: color),
+      child: lineIcon != null
+          ? Center(
+              child: LineDraw(lineIcon!, size: size * 0.5, color: color),
+            )
+          : Icon(icon, size: size * 0.5, color: color),
     );
   }
 }
@@ -732,7 +773,8 @@ class AppIconBadge extends StatelessWidget {
 class AppListTile extends StatelessWidget {
   const AppListTile({
     super.key,
-    required this.icon,
+    this.icon = Icons.image_outlined,
+    this.lineIcon,
     required this.title,
     required this.subtitle,
     this.trailing,
@@ -742,6 +784,7 @@ class AppListTile extends StatelessWidget {
   });
 
   final IconData icon;
+  final LineIcon? lineIcon;
   final String title;
   final String subtitle;
   final Widget? trailing;
@@ -755,8 +798,9 @@ class AppListTile extends StatelessWidget {
       children: [
         AppIconBadge(
           icon,
+          lineIcon: lineIcon,
           size: 38,
-          color: iconColor ?? AppTokens.brandPrimary,
+          color: iconColor ?? AppTokens.brandCyan,
         ),
         const SizedBox(width: AppTokens.spaceMd + 1),
         Expanded(
@@ -831,6 +875,7 @@ class AppImageTile extends StatelessWidget {
     this.removeTooltip = '移除图片',
     this.divider = false,
     this.fit = BoxFit.cover,
+    this.contentPadding = EdgeInsets.zero,
   });
 
   final Uint8List? previewPng;
@@ -845,32 +890,31 @@ class AppImageTile extends StatelessWidget {
   /// 编辑后的输出图用 contain，保留透明留白等编辑痕迹
   final BoxFit fit;
 
+  final EdgeInsetsGeometry contentPadding;
+
   @override
   Widget build(BuildContext context) {
-    final preview = ClipRRect(
+    final thumb = ClipRRect(
       borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-      child: SizedBox(
+      child: Container(
         width: 56,
         height: 56,
+        decoration: BoxDecoration(
+          color: AppTokens.surface2,
+          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+          border: Border.all(color: const Color(0x3D2B8794)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        alignment: Alignment.center,
         child: previewPng == null
-            ? Container(
-                color: AppTokens.surface2,
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.image_outlined,
-                  size: 26,
-                  color: AppTokens.ink4,
-                ),
-              )
-            : Container(
-                color: AppTokens.surface2,
-                alignment: Alignment.center,
-                child: Image.memory(
-                  previewPng!,
-                  fit: fit,
-                  filterQuality: FilterQuality.medium,
-                  gaplessPlayback: true,
-                ),
+            ? const LineDraw(LineIcon.image, size: 24, color: AppTokens.ink4)
+            : Image.memory(
+                previewPng!,
+                fit: fit,
+                width: 56,
+                height: 56,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
               ),
       ),
     );
@@ -878,41 +922,68 @@ class AppImageTile extends StatelessWidget {
     final action = onRemove != null
         ? IconButton(
             tooltip: removeTooltip,
-            icon: const Icon(Icons.delete_outline),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            icon: const LineDraw(
+              LineIcon.close,
+              size: 19,
+              color: AppTokens.ink3,
+            ),
             onPressed: onRemove,
           )
         : trailing;
 
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: preview,
-          title: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight(620),
-              color: AppTokens.ink1,
-              letterSpacing: -0.1,
+    final row = Padding(
+      padding: contentPadding,
+      child: Row(
+        children: [
+          thumb,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight(620),
+                    color: AppTokens.ink1,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppTokens.ink3,
+                    height: 1.45,
+                    fontFamily: AppTokens.monoFontFamily,
+                    fontFamilyFallback: AppTokens.monoFontFallback,
+                  ),
+                ),
+              ],
             ),
           ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: AppTokens.ink3,
-              height: 1.45,
-            ),
-          ),
-          trailing: action,
-        ),
-        if (divider) const Divider(height: 1, color: AppTokens.line),
-      ],
+          if (action != null) ...[
+            const SizedBox(width: AppTokens.spaceSm),
+            action,
+          ],
+        ],
+      ),
+    );
+    if (!divider) return row;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppTokens.line)),
+      ),
+      child: row,
     );
   }
 }
@@ -1040,6 +1111,12 @@ class _AppTextFieldState extends State<AppTextField> {
       onSubmitted: widget.onSubmitted,
       maxLines: widget.maxLines,
       maxLength: widget.maxLength,
+      style: const TextStyle(
+        fontSize: 13.5,
+        color: AppTokens.ink1,
+        fontFamily: AppTokens.monoFontFamily,
+        fontFamilyFallback: AppTokens.monoFontFallback,
+      ),
       decoration: InputDecoration(
         labelText: widget.labelOutside ? null : widget.label,
         hintText: widget.hint,
@@ -1061,7 +1138,7 @@ class _AppTextFieldState extends State<AppTextField> {
           style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight(560),
-            letterSpacing: 0.2,
+            letterSpacing: 0.4,
             color: AppTokens.ink3,
           ),
         ),
@@ -1182,7 +1259,7 @@ class AppChoiceChip extends StatelessWidget {
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
-  final IconData? icon;
+  final LineIcon? icon;
 
   /// 紧凑模式：更小的内边距与字号，多枚 chip 挤一行时用（批量页输出格式）
   final bool dense;
@@ -1198,32 +1275,53 @@ class AppChoiceChip extends StatelessWidget {
         : AppTokens.ink2;
     return PressScale(
       scale: 0.95,
-      child: ChipTheme(
-        data: chipTheme.copyWith(
-          selectedColor: AppTokens.brandPrimary,
-          side: BorderSide(
-            color: enabled && selected
-                ? AppTokens.brandPrimary
-                : AppTokens.lineStrong,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.34,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: selected
+                ? AppTokens.brandGradient
+                : const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.white, Color(0xFFF2F6F8)],
+                  ),
+            borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+            border: selected ? null : Border.all(color: AppTokens.lineStrong),
+            boxShadow: selected ? AppTokens.glowCyan : null,
           ),
-          labelStyle: TextStyle(
-            fontSize: dense ? 12 : 12.5,
-            color: textColor,
-            fontWeight: selected ? const FontWeight(650) : FontWeight.w500,
+          child: ChipTheme(
+            data: chipTheme.copyWith(
+              selectedColor: AppTokens.brandPrimary,
+              backgroundColor: Colors.transparent,
+              side: BorderSide.none,
+              labelStyle: TextStyle(
+                fontSize: dense ? 12 : 12.5,
+                color: textColor,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: dense ? 10 : AppTokens.spaceMd + 1,
+                vertical: AppTokens.spaceSm,
+              ),
+            ),
+            child: ChoiceChip(
+              label: Text(label),
+              selected: selected,
+              onSelected: onSelected,
+              avatar: icon == null
+                  ? null
+                  : LineDraw(icon!, size: 15, color: textColor),
+              showCheckmark: false,
+              backgroundColor: Colors.transparent,
+              selectedColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
           ),
-          padding: EdgeInsets.symmetric(
-            horizontal: dense ? 10 : AppTokens.spaceMd + 1,
-            vertical: AppTokens.spaceSm,
-          ),
-        ),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: onSelected,
-          avatar: icon == null ? null : Icon(icon, size: 15),
-          showCheckmark: false,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
         ),
       ),
     );
@@ -1306,7 +1404,14 @@ class AppSliderField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(label, style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight(640),
+                color: AppTokens.ink1,
+              ),
+            ),
             if (hint != null) ...[
               const SizedBox(width: 4),
               Text(
@@ -1343,8 +1448,11 @@ class AppSliderField extends StatelessWidget {
                 text,
                 textAlign: TextAlign.right,
                 style: const TextStyle(
-                  color: AppTokens.brandPrimary,
-                  fontWeight: FontWeight.w600,
+                  color: AppTokens.brandDeep,
+                  fontWeight: FontWeight(650),
+                  fontSize: 13,
+                  fontFamily: AppTokens.monoFontFamily,
+                  fontFamilyFallback: AppTokens.monoFontFallback,
                 ),
               ),
             ),
@@ -1554,8 +1662,8 @@ class AppSegmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: bordered ? AppTokens.surface1 : AppTokens.surface3,
-        borderRadius: BorderRadius.circular(bordered ? 11 : 12),
+        color: AppTokens.surface3,
+        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
         border: Border.all(
           color: bordered ? AppTokens.lineStrong : AppTokens.line,
         ),
@@ -1575,9 +1683,20 @@ class AppSegmented<T> extends StatelessWidget {
                 width: thumbWidth,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppTokens.brandPrimary,
-                    borderRadius: BorderRadius.circular(bordered ? 8 : 9),
-                    boxShadow: AppTokens.shadows,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Colors.white, Color(0xFFF4F8F9)],
+                    ),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+                    border: Border.all(color: const Color(0x472B8794)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x241E3C48),
+                        blurRadius: 3,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1632,10 +1751,141 @@ class _SegmentButton extends StatelessWidget {
           style: TextStyle(
             fontSize: bordered ? 13 : 12.5,
             fontWeight: active ? const FontWeight(660) : const FontWeight(520),
-            color: active ? Colors.white : AppTokens.ink3,
+            color: active ? AppTokens.brandDeep : AppTokens.ink3,
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 开关（设计稿 .switch）：46×27 胶囊 + 21px 白色圆钮，开启态品牌渐变。
+class AppSwitch extends StatelessWidget {
+  const AppSwitch({super.key, required this.value, this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return GestureDetector(
+      onTap: enabled ? () => onChanged!(!value) : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.5,
+        child: Container(
+          width: 46,
+          height: 27,
+          decoration: BoxDecoration(
+            color: value ? null : const Color(0xFFC7D2D8),
+            gradient: value ? AppTokens.brandGradient : null,
+            borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+            border: Border.all(color: AppTokens.lineStrong),
+            boxShadow: value ? AppTokens.glowCyan : null,
+          ),
+          child: Stack(
+            children: [
+              if (value)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+                        stops: [0, 0.55],
+                      ),
+                    ),
+                  ),
+                ),
+              AnimatedAlign(
+                duration: AppTokens.durationBase,
+                curve: AppTokens.ease,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Container(
+                    width: 21,
+                    height: 21,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: value
+                          ? null
+                          : const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.white, Color(0xFFDCE5E9)],
+                            ),
+                      color: value ? Colors.white : null,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x4D1E3C48),
+                          blurRadius: 3,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 开关列表行（设计稿 .list-row：标题 + 说明 + 右侧开关）。
+class AppSwitchRow extends StatelessWidget {
+  const AppSwitchRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    this.onChanged,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight(620),
+                  color: AppTokens.ink1,
+                  letterSpacing: -0.1,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppTokens.ink3,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: AppTokens.spaceMd),
+        AppSwitch(value: value, onChanged: onChanged),
+      ],
     );
   }
 }
@@ -1771,16 +2021,34 @@ class _FloatingPlus extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [AppTokens.tintCyan, AppTokens.tintAmber],
+        colors: [Color(0xFFF4F8F9), Color(0xFFE5EEF0)],
       ),
-      borderRadius: BorderRadius.all(Radius.circular(18)),
-      border: Border(top: BorderSide(color: Color(0x47FFFFFF))),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+      border: Border.fromBorderSide(BorderSide(color: Color(0x422B8794))),
+      boxShadow: [
+        BoxShadow(color: Color(0x242B8794), spreadRadius: 3),
+        BoxShadow(color: Color(0xEBFFFFFF), offset: Offset(0, 1)),
+      ],
     ),
     child: SizedBox(
       width: 58,
       height: 58,
-      child: Center(
-        child: LineDraw(LineIcon.plus, size: 30, color: AppTokens.brandPrimary),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.all(5),
+              child: CustomPaint(
+                painter: _DashedRectPainter(
+                  color: Color(0x382B8794),
+                  radius: 9,
+                ),
+              ),
+            ),
+          ),
+          LineDraw(LineIcon.plus, size: 30, color: AppTokens.brandCyan),
+        ],
       ),
     ),
   );
@@ -1801,9 +2069,13 @@ class _FloatingPlus extends StatelessWidget {
 
 /// 虚线描边矩形（设计稿 .pick-empty 的 1.5px dashed 边框，圆角 18）。
 class _DashedRectPainter extends CustomPainter {
-  const _DashedRectPainter({required this.color});
+  const _DashedRectPainter({
+    required this.color,
+    this.radius = AppTokens.radiusMd,
+  });
 
   final Color color;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1813,10 +2085,7 @@ class _DashedRectPainter extends CustomPainter {
       ..color = color;
     final path = Path()
       ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(AppTokens.radiusMd),
-        ),
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
       );
     // 沿路径按 dash 5 / gap 4 切段绘制
     for (final metric in path.computeMetrics()) {
@@ -1830,7 +2099,8 @@ class _DashedRectPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedRectPainter old) => old.color != color;
+  bool shouldRepaint(_DashedRectPainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 /// 统一描边按钮（设计稿 .btn-outline）：白底 + 品牌紫文字。
@@ -1855,28 +2125,39 @@ class AppOutlineButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     return PressScale(
-      child: Material(
-        color: enabled ? AppTokens.surface1 : AppTokens.surface2,
-        shape: RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: enabled
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Color(0xFFF1F5F7)],
+                )
+              : null,
+          color: enabled ? null : AppTokens.surface2,
           borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-          side: BorderSide(
+          border: Border.all(
             color: enabled ? AppTokens.lineStrong : AppTokens.line,
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: expanded ? double.infinity : null,
-            child: DefaultTextStyle(
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: const FontWeight(650),
-                letterSpacing: 0.2,
-                color: enabled ? AppTokens.brandPrimary : AppTokens.ink3,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: expanded ? double.infinity : null,
+              child: DefaultTextStyle(
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: const FontWeight(650),
+                  letterSpacing: 0.5,
+                  color: enabled ? AppTokens.brandDeep : AppTokens.ink3,
+                ),
+                child: Padding(padding: padding!, child: child),
               ),
-              child: Padding(padding: padding!, child: child),
             ),
           ),
         ),
@@ -1938,12 +2219,11 @@ class AppFooterBar extends StatelessWidget {
   }
 }
 
-/// 统一确认弹窗（设计稿 .confirm-dialog）：渐变图标 + 居中标题/说明 + 取消/确认。
+/// 统一确认弹窗（设计稿 .confirm-dialog）：居中标题/说明 + 取消/确认，无图标。
 ///
 /// 返回是否点击了确认（点击遮罩或取消均返回 false）。
 Future<bool> showAppConfirmDialog(
   BuildContext context, {
-  required LineIcon icon,
   required String title,
   required String message,
   required String confirmLabel,
@@ -1951,71 +2231,78 @@ Future<bool> showAppConfirmDialog(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x73193039),
-    builder: (context) => AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      contentPadding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppTokens.tintCyan, AppTokens.tintAmber],
+    barrierColor: const Color(0x6B193039),
+    builder: (context) => Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDFEFE), Color(0xFFF0F5F7)],
+            ),
+            borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+            border: Border.all(color: const Color(0x572B8794)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x471E3C48),
+                blurRadius: 50,
+                offset: Offset(0, 18),
               ),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Center(
-              child: LineDraw(icon, size: 24, color: AppTokens.brandPrimary),
-            ),
+              BoxShadow(color: Color(0x242B8794), spreadRadius: 3),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
-              color: AppTokens.ink1,
-            ),
-          ),
-          const SizedBox(height: AppTokens.spaceSm),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12.5,
-              height: 1.6,
-              color: AppTokens.ink3,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: AppOutlineButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(cancelLabel),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: AppTokens.ink1,
                 ),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: GradientButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(confirmLabel),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.6,
+                  color: AppTokens.ink3,
                 ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppOutlineButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(cancelLabel),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: GradientButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(confirmLabel),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     ),
   );

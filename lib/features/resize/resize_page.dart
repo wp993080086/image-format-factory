@@ -194,17 +194,15 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
 
   Widget _buildPreview(ResizeTarget target) {
     final aspect = (target.width / target.height).clamp(0.05, 20.0);
-    return Container(
-      color: AppTokens.pageBg,
-      alignment: Alignment.center,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // 设计稿 .center-photo：照片宽约为画布宽的 70%（270/390），不铺满
-          var width = constraints.maxWidth * 0.7;
-          if (width / aspect > constraints.maxHeight) {
-            width = constraints.maxHeight * aspect;
-          }
-          return SizedBox(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 设计稿 .center-photo：照片宽约为画布宽的 70%（270/390），不铺满
+        var width = constraints.maxWidth * 0.7;
+        if (width / aspect > constraints.maxHeight) {
+          width = constraints.maxHeight * aspect;
+        }
+        return Center(
+          child: SizedBox(
             width: math.max(0, width),
             height: math.max(0, width / aspect),
             child: ClipRect(
@@ -219,9 +217,9 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                 ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -312,7 +310,6 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
     ];
 
     return AppPanel(
-      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,10 +374,11 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
                 message: _lockRatio ? '已锁定宽高比' : '锁定宽高比',
                 child: IconButton(
                   onPressed: _toggleLock,
-                  isSelected: _lockRatio,
-                  icon: const Icon(Icons.link),
-                  selectedIcon: const Icon(Icons.link),
-                  color: _lockRatio ? AppTokens.brandPrimary : AppTokens.ink4,
+                  icon: LineDraw(
+                    LineIcon.link,
+                    size: 22,
+                    color: _lockRatio ? AppTokens.brandPrimary : AppTokens.ink2,
+                  ),
                 ),
               ),
               Tooltip(
@@ -418,17 +416,6 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
               ],
             ),
           ],
-          const SizedBox(height: 7),
-          Text(
-            '${cropped ? '裁剪后' : '原图'} ${base.width} × ${base.height}'
-            ' → 目标 ${target.width} × ${target.height}'
-            ' · ${scaleLabel(base, target.width, target.height)}',
-            style: const TextStyle(
-              fontSize: 11.5,
-              height: 1.5,
-              color: AppTokens.ink3,
-            ),
-          ),
           for (final hint in hints)
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceXs),
@@ -458,7 +445,6 @@ class _ResizeEditorState extends ConsumerState<_ResizeEditor> {
   Future<void> _confirmReselect() async {
     final confirmed = await showAppConfirmDialog(
       context,
-      icon: LineIcon.resize,
       title: '重新选择图片？',
       message: '当前已选图片与编辑内容将被清除',
       confirmLabel: '确定重选',
@@ -506,12 +492,8 @@ class _EmptyView extends StatelessWidget {
     // 设计稿（resize.html 状态 A）：画布居中正方形虚线选图框 + 参数面板 + 导出。
     // 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
     return AppEditorLayout(
-      canvas: Container(
-        color: AppTokens.pageBg,
+      canvas: Padding(
         padding: const EdgeInsets.all(AppTokens.spaceLg),
-        alignment: Alignment.center,
-        // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
-        // 中央加号 + 引导文案
         child: AppPickEmpty(message: '选择一张图片调整尺寸', onTap: onPick),
       ),
       panel: const PickBlockTap(child: _DisabledPanel()),
@@ -527,7 +509,6 @@ class _DisabledPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppPanel(
-      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,7 +558,11 @@ class _DisabledPanel extends StatelessWidget {
               const SizedBox(width: AppTokens.spaceXs),
               IconButton(
                 onPressed: () {},
-                icon: const Icon(Icons.link, color: AppTokens.ink2),
+                icon: const LineDraw(
+                  LineIcon.link,
+                  size: 22,
+                  color: AppTokens.ink2,
+                ),
               ),
               IconButton(
                 onPressed: () {},

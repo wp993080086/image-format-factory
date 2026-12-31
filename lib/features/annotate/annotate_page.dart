@@ -61,9 +61,9 @@ class AnnotatePage extends ConsumerWidget {
         title: const Text('标注'),
         leading: AppBackButton(onPressed: context.pop),
         actions: [
-          IconButton(
+          _AnnotateAction(
             tooltip: '上一步 (Ctrl+Z)',
-            icon: const Icon(Icons.undo),
+            icon: LineIcon.undo,
             onPressed:
                 ref
                     .read(editorControllerProvider(_annotateFeature).notifier)
@@ -73,9 +73,9 @@ class AnnotatePage extends ConsumerWidget {
                       .undo
                 : null,
           ),
-          IconButton(
+          _AnnotateAction(
             tooltip: '下一步 (Ctrl+Shift+Z)',
-            icon: const Icon(Icons.redo),
+            icon: LineIcon.redo,
             onPressed:
                 ref
                     .read(editorControllerProvider(_annotateFeature).notifier)
@@ -85,18 +85,18 @@ class AnnotatePage extends ConsumerWidget {
                       .redo
                 : null,
           ),
-          IconButton(
+          _AnnotateAction(
             tooltip: '删除',
-            icon: const Icon(Icons.delete_outline),
+            icon: LineIcon.trash,
             onPressed: state.selectedAnnotation == null
                 ? null
                 : () => ref
                       .read(editorControllerProvider(_annotateFeature).notifier)
                       .removeAnnotation(state.selectedAnnotation!),
           ),
-          IconButton(
+          _AnnotateAction(
             tooltip: '清空',
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: LineIcon.clear,
             onPressed: state.annotations.isEmpty
                 ? null
                 : () => ref
@@ -124,6 +124,35 @@ class AnnotatePage extends ConsumerWidget {
   }
 }
 
+/// 顶栏图标按钮：32×32 紧凑排布（设计稿标注页 .appbar .act）。
+class _AnnotateAction extends StatelessWidget {
+  const _AnnotateAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final LineIcon icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+      icon: LineDraw(
+        icon,
+        size: 22,
+        color: enabled ? AppTokens.ink2 : AppTokens.ink4,
+      ),
+    );
+  }
+}
+
 class _EmptyView extends StatelessWidget {
   const _EmptyView({required this.onPick});
   final VoidCallback onPick;
@@ -133,12 +162,8 @@ class _EmptyView extends StatelessWidget {
     // 设计稿（annotate.html 状态 A）：画布居中正方形虚线选图框 + 工具面板 + 导出。
     // 面板控件一律按正常样式渲染（无禁用态），未选图时点按统一 toast 拦截。
     return AppEditorLayout(
-      canvas: Container(
-        color: AppTokens.pageBg,
+      canvas: Padding(
         padding: const EdgeInsets.all(AppTokens.spaceLg),
-        alignment: Alignment.center,
-        // 圆角虚线框：无底色，撑满画布留白区（与裁剪页空态一致），
-        // 中央加号 + 引导文案
         child: AppPickEmpty(message: '选择一张图片开始标注', onTap: onPick),
       ),
       panel: const PickBlockTap(child: _DisabledPanel()),
@@ -154,23 +179,28 @@ class _DisabledPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppPanel(
-      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final tool in _Tool.values.where((t) => t != _Tool.select))
-                AppChoiceChip(
-                  label: tool.label,
-                  icon: tool.icon,
-                  selected: false,
-                  onSelected: (_) {},
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.hardEdge,
+            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
+            child: Row(
+              children: [
+                for (final tool in _Tool.values.where((t) => t != _Tool.select))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: AppChoiceChip(
+                      label: tool.label,
+                      icon: tool.icon,
+                      selected: false,
+                      onSelected: (_) {},
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: AppTokens.spaceSm),
           Row(
@@ -203,6 +233,12 @@ class _DisabledPanel extends StatelessWidget {
           const SizedBox(height: AppTokens.spaceSm),
           Row(
             children: [
+              const LineDraw(
+                LineIcon.mosaicDots,
+                size: 16,
+                color: AppTokens.ink2,
+              ),
+              const SizedBox(width: AppTokens.spaceSm),
               const Text(
                 '整图模糊',
                 style: TextStyle(
@@ -211,7 +247,7 @@ class _DisabledPanel extends StatelessWidget {
                   color: AppTokens.ink2,
                 ),
               ),
-              const SizedBox(width: AppTokens.spaceLg),
+              const SizedBox(width: AppTokens.spaceSm),
               Expanded(
                 child: AppInlineSlider(
                   value: 0,
@@ -220,28 +256,22 @@ class _DisabledPanel extends StatelessWidget {
                   onChanged: (_) {},
                 ),
               ),
+              const SizedBox(width: AppTokens.spaceSm),
               const SizedBox(
-                width: 28,
+                width: 24,
                 child: Text(
                   '关',
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppTokens.brandPrimary,
+                    color: AppTokens.brandCyan,
+                    fontFamily: AppTokens.monoFontFamily,
+                    fontFamilyFallback: AppTokens.monoFontFallback,
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(
-            height: 56,
-            child: Center(
-              child: Text(
-                '选中标注后可调整样式',
-                style: TextStyle(fontSize: 11.5, color: AppTokens.ink4),
-              ),
-            ),
           ),
         ],
       ),
@@ -251,20 +281,20 @@ class _DisabledPanel extends StatelessWidget {
 
 /// 工具类型：select 为选择/调整，其余为新建标注。
 enum _Tool {
-  select(Icons.near_me, '选择'),
-  text(Icons.text_fields, '文字'),
-  line(Icons.remove, '直线'),
-  arrow(Icons.north_east, '箭头'),
-  rectangle(Icons.crop_square, '矩形'),
-  circle(Icons.circle_outlined, '圆形'),
-  ellipse(Icons.circle, '椭圆'),
-  brush(Icons.blur_on, '涂抹打码'),
+  select(LineIcon.rectangle, '选择'),
+  text(LineIcon.text, '文字'),
+  line(LineIcon.line, '直线'),
+  arrow(LineIcon.arrow, '箭头'),
+  rectangle(LineIcon.rectangle, '矩形'),
+  circle(LineIcon.circle, '圆形'),
+  ellipse(LineIcon.ellipse, '椭圆'),
+  brush(LineIcon.mosaicDots, '涂抹打码'),
   // v0.7 点按放码：两个预设马赛克块，单击即放（纯手动，不做任何识别）。
-  avatarBlock(Icons.account_circle, '头像块'),
-  nicknameBar(Icons.subject, '昵称条');
+  avatarBlock(LineIcon.avatar, '头像块'),
+  nicknameBar(LineIcon.nickname, '昵称条');
 
   const _Tool(this.icon, this.label);
-  final IconData icon;
+  final LineIcon icon;
   final String label;
 
   AnnotationType? get annotationType => switch (this) {
@@ -582,10 +612,7 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     double handleThreshold(Annotation a) {
       if (a.type != AnnotationType.text) return threshold;
       final r = _originRect(a);
-      final adaptive = math.max(
-        6.0,
-        math.min(r.width, r.height) * 0.35,
-      );
+      final adaptive = math.max(6.0, math.min(r.width, r.height) * 0.35);
       return math.min(_handleHitRadius, adaptive) / _scale;
     }
 
@@ -1159,7 +1186,6 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     return AppEditorLayout(
       canvas: _buildCanvas(),
       panel: AppPanel(
-        grid: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1186,7 +1212,6 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   Future<void> _confirmReselect() async {
     final confirmed = await showAppConfirmDialog(
       context,
-      icon: LineIcon.annotate,
       title: '重新选择图片？',
       message: '当前已选图片与编辑内容将被清除',
       confirmLabel: '确定重选',
@@ -1234,6 +1259,8 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     final blur = widget.state.blur;
     return Row(
       children: [
+        const LineDraw(LineIcon.mosaicDots, size: 16, color: AppTokens.ink2),
+        const SizedBox(width: AppTokens.spaceSm),
         const Text(
           '整图模糊',
           style: TextStyle(
@@ -1242,7 +1269,7 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
             color: AppTokens.ink2,
           ),
         ),
-        const SizedBox(width: AppTokens.spaceLg),
+        const SizedBox(width: AppTokens.spaceSm),
         Expanded(
           child: AppInlineSlider(
             value: blur.toDouble(),
@@ -1252,15 +1279,18 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
             onChanged: (v) => _controller.setBlur((v / 5).round() * 5),
           ),
         ),
+        const SizedBox(width: AppTokens.spaceSm),
         SizedBox(
-          width: 28,
+          width: 24,
           child: Text(
             blur == 0 ? '关' : '$blur',
             textAlign: TextAlign.end,
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppTokens.brandPrimary,
+              color: AppTokens.brandCyan,
+              fontFamily: AppTokens.monoFontFamily,
+              fontFamilyFallback: AppTokens.monoFontFallback,
             ),
           ),
         ),
@@ -1287,22 +1317,28 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
   }
 
   Widget _buildToolbar() {
-    return Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      children: [
-        // select 是「无工具激活」的内部态，不给独立按钮：
-        // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
-        for (final tool in _Tool.values.where((t) => t != _Tool.select))
-          AppChoiceChip(
-            label: tool.label,
-            icon: tool.icon,
-            selected: _tool == tool,
-            // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
-            onSelected: (selected) =>
-                setState(() => _tool = selected ? tool : _Tool.select),
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.hardEdge,
+      padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
+      child: Row(
+        children: [
+          // select 是「无工具激活」的内部态，不给独立按钮：
+          // 再次点已激活工具即可退回，点到已有标注照样能选中/调整。
+          for (final tool in _Tool.values.where((t) => t != _Tool.select))
+            Padding(
+              padding: const EdgeInsets.only(right: 7),
+              child: AppChoiceChip(
+                label: tool.label,
+                icon: tool.icon,
+                selected: _tool == tool,
+                // 再点一次已激活工具 → 退回选择态；点未激活工具 → 激活它。
+                onSelected: (selected) =>
+                    setState(() => _tool = selected ? tool : _Tool.select),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1331,9 +1367,6 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
                 child: ClipRect(
                   child: Stack(
                     children: [
-                      const Positioned.fill(
-                        child: ColoredBox(color: AppTokens.pageBg),
-                      ),
                       Transform(
                         transform: _viewMatrix(box),
                         child: Stack(
@@ -1387,11 +1420,11 @@ class _PropertyBar extends ConsumerWidget {
     final state = ref.watch(editorControllerProvider(_annotateFeature));
     final idx = state.selectedAnnotation;
     if (idx == null || idx >= state.annotations.length) {
-      return _propertyPlaceholder();
+      return const SizedBox.shrink();
     }
     final a = state.annotations[idx];
-    // 文字改色在编辑弹窗里完成；占位行保持面板高度稳定，画布不会突然跳尺寸。
-    if (a.type == AnnotationType.text) return _propertyPlaceholder();
+    // 文字改色在编辑弹窗里完成。
+    if (a.type == AnnotationType.text) return const SizedBox.shrink();
     final c = ref.read(editorControllerProvider(_annotateFeature).notifier);
     final color = Color(a.colorArgb);
     final levels = _mosaicBlockLevels(state.decoded?.sourceSize.width ?? 360);
@@ -1403,8 +1436,7 @@ class _PropertyBar extends ConsumerWidget {
         final fullWidth = constraints.maxWidth;
 
         return Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+          padding: const EdgeInsets.only(top: AppTokens.spaceSm),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -1470,7 +1502,7 @@ class _PropertyBar extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppTokens.spaceLg),
+                        const SizedBox(width: 32),
                         Expanded(
                           child: AppInlineSlider(
                             value: level.toDouble(),
@@ -1487,7 +1519,7 @@ class _PropertyBar extends ConsumerWidget {
                           ),
                         ),
                         SizedBox(
-                          width: 28,
+                          width: 32,
                           child: Text(
                             levelLabel,
                             textAlign: TextAlign.end,
@@ -1538,17 +1570,6 @@ class _PropertyBar extends ConsumerWidget {
       },
     );
   }
-
-  /// 未选中标注时的占位行：与属性条同高，避免面板高度跳变导致画布尺寸变化。
-  Widget _propertyPlaceholder() => const SizedBox(
-    height: 56,
-    child: Center(
-      child: Text(
-        '选中标注后可调整样式',
-        style: TextStyle(fontSize: 11.5, color: AppTokens.ink4),
-      ),
-    ),
-  );
 
   Future<void> _pickColor(
     BuildContext context,

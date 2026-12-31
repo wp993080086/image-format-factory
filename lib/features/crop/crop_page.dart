@@ -602,9 +602,14 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
             _scale = 1;
             _offset = Offset.zero;
             _frameSize = Size(
-              (selection.width * fit.width / source.width).clamp(12.0, fit.width),
-              (selection.height * fit.height / source.height)
-                  .clamp(12.0, fit.height),
+              (selection.width * fit.width / source.width).clamp(
+                12.0,
+                fit.width,
+              ),
+              (selection.height * fit.height / source.height).clamp(
+                12.0,
+                fit.height,
+              ),
             );
           }
           _lastLayoutBox = box;
@@ -647,9 +652,6 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
                   ),
                   child: Stack(
                     children: [
-                      const Positioned.fill(
-                        child: ColoredBox(color: AppTokens.pageBg),
-                      ),
                       Transform(
                         transform: _viewMatrix(box),
                         child: Stack(
@@ -761,66 +763,55 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
     );
   }
 
-  /// 工具面板（设计稿 .shot-panel）：形状 seg + 尺寸、比例 chips、选区输入行、位置说明。
+  /// 工具面板（设计稿 .shot-panel）：形状 seg + 比例 chips + 选区输入行。
   Widget _buildPanel(CropSelection selection) {
-    final theme = Theme.of(context);
     final state = widget.state;
-    final area = selection.toArea();
-    final source = _sourceSize;
 
     return AppPanel(
-      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 150,
-                child: AppSegmented<CropShape>(
-                  segments: [
-                    for (final shape in CropShape.values)
-                      (value: shape, label: shape.label),
-                  ],
-                  selected: state.cropShape,
-                  onChanged: (shape) {
-                    _controller.updateCropShape(shape);
-                    _applyFrameRatio(
-                      shape == CropShape.circle ? 1.0 : state.cropAspect.ratio,
-                      _box,
-                    );
-                  },
-                  bordered: true,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${area.width} × ${area.height}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppTokens.ink3,
-                ),
-              ),
-            ],
+          SizedBox(
+            width: 150,
+            child: AppSegmented<CropShape>(
+              segments: [
+                for (final shape in CropShape.values)
+                  (value: shape, label: shape.label),
+              ],
+              selected: state.cropShape,
+              onChanged: (shape) {
+                _controller.updateCropShape(shape);
+                _applyFrameRatio(
+                  shape == CropShape.circle ? 1.0 : state.cropAspect.ratio,
+                  _box,
+                );
+              },
+              bordered: true,
+            ),
           ),
           const SizedBox(height: 11),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final aspect in CropAspect.values)
-                _AspectChip(
-                  aspect: aspect,
-                  selected: state.cropAspect == aspect,
-                  enabled: aspect.allowedFor(state.cropShape),
-                  onTap: () {
-                    _controller.updateCropAspect(aspect);
-                    _applyFrameRatio(aspect.ratio, _box);
-                  },
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.hardEdge,
+            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
+            child: Row(
+              children: [
+                for (final aspect in CropAspect.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: _AspectChip(
+                      aspect: aspect,
+                      selected: state.cropAspect == aspect,
+                      enabled: aspect.allowedFor(state.cropShape),
+                      onTap: () {
+                        _controller.updateCropAspect(aspect);
+                        _applyFrameRatio(aspect.ratio, _box);
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -873,11 +864,6 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
               ),
             ],
           ),
-          const SizedBox(height: 7),
-          Text(
-            '选区左上角 x ${area.x}, y ${area.y} · 原图 ${source.width} × ${source.height}',
-            style: theme.textTheme.bodySmall?.copyWith(color: AppTokens.ink3),
-          ),
         ],
       ),
     );
@@ -895,7 +881,6 @@ class _CropEditorState extends ConsumerState<_CropEditor> {
   Future<void> _confirmReselect() async {
     final confirmed = await showAppConfirmDialog(
       context,
-      icon: LineIcon.crop,
       title: '重新选择图片？',
       message: '当前已选图片与编辑内容将被清除',
       confirmLabel: '确定重选',
@@ -1031,12 +1016,8 @@ class _EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppEditorLayout(
-      canvas: Container(
-        color: AppTokens.pageBg,
+      canvas: Padding(
         padding: const EdgeInsets.all(AppTokens.spaceLg),
-        alignment: Alignment.center,
-        // 圆角虚线框：无底色，撑满画布留白区，与编辑态图片区域等大，
-        // 中央加号 + 引导文案
         child: AppPickEmpty(message: '选择一张图片开始裁剪', onTap: onPick),
       ),
       panel: const PickBlockTap(child: _DisabledPanel()),
@@ -1052,47 +1033,39 @@ class _DisabledPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppPanel(
-      grid: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 150,
-                child: AppSegmented<CropShape>(
-                  segments: [
-                    for (final shape in CropShape.values)
-                      (value: shape, label: shape.label),
-                  ],
-                  selected: CropShape.rectangle,
-                  bordered: true,
-                ),
-              ),
-              const Spacer(),
-              const Text(
-                '0 × 0',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppTokens.ink3,
-                ),
-              ),
-            ],
+          SizedBox(
+            width: 150,
+            child: AppSegmented<CropShape>(
+              segments: [
+                for (final shape in CropShape.values)
+                  (value: shape, label: shape.label),
+              ],
+              selected: CropShape.rectangle,
+              bordered: true,
+            ),
           ),
           const SizedBox(height: 11),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final aspect in CropAspect.values)
-                AppChoiceChip(
-                  label: aspect.label,
-                  selected: aspect == CropAspect.free,
-                  onSelected: (_) {},
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.hardEdge,
+            padding: const EdgeInsets.only(top: 2, right: 7, bottom: 7),
+            child: Row(
+              children: [
+                for (final aspect in CropAspect.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: AppChoiceChip(
+                      label: aspect.label,
+                      selected: aspect == CropAspect.free,
+                      onSelected: (_) {},
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Row(

@@ -95,9 +95,10 @@ void main() {
       ),
     );
 
-    expect(find.byType(ListTile), findsOneWidget);
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.delete_outline));
+    // 设计稿 .img-tile：缩略图 + 标题副标题 + 关闭图标（非 ListTile）
+    expect(find.byType(AppImageTile), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
+    await tester.tap(find.byTooltip('移除图片'));
     await tester.pumpAndSettle();
 
     expect(removed, 1);
@@ -148,13 +149,13 @@ void main() {
     );
 
     expect(find.text('目标格式'), findsOneWidget);
-    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    expect(find.byType(PopupMenuButton<String>), findsOneWidget);
     await tester.tap(find.text('PNG'));
     await tester.pumpAndSettle();
     expect(find.text('JPEG'), findsOneWidget);
   });
 
-  testWidgets('AppCard 使用设计规范的白底、圆角与描边', (tester) async {
+  testWidgets('AppCard 使用设计规范的渐变银白底、圆角与描边', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: AppCard(child: Text('卡片'))),
@@ -172,7 +173,15 @@ void main() {
                 .decoration!
             as BoxDecoration;
 
-    expect(decoration.color, AppTokens.surface1);
+    expect(
+      decoration.gradient,
+      const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFDFEFE), Color(0xFFF6F9FA), Color(0xFFEFF4F6)],
+        stops: [0, 0.6, 1],
+      ),
+    );
     expect(decoration.borderRadius, BorderRadius.circular(AppTokens.radiusMd));
     expect(decoration.boxShadow, AppTokens.shadows);
     expect(decoration.border?.top.color, AppTokens.line);
@@ -202,7 +211,7 @@ void main() {
     expect(decoration.boxShadow, AppTokens.glow);
   });
 
-  testWidgets('AppPanel 使用白底与顶部分隔线', (tester) async {
+  testWidgets('AppPanel 使用银白渐变底与顶部分隔线', (tester) async {
     tester.view.physicalSize = const Size(600, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -223,7 +232,14 @@ void main() {
                 .decoration!
             as BoxDecoration;
 
-    expect(decoration.color, AppTokens.surface1);
+    expect(
+      decoration.gradient,
+      const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFF7FAFB), Color(0xFFF0F4F6)],
+      ),
+    );
     expect(decoration.border?.top.color, AppTokens.line);
   });
 

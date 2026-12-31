@@ -143,22 +143,22 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppTokens.surface2,
+        fillColor: const Color(0xFFFCFDFD),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceMd + 1,
-          vertical: AppTokens.spaceMd,
+          horizontal: 13,
+          vertical: 12,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm - 1),
+          borderRadius: BorderRadius.circular(AppTokens.radiusXs),
           borderSide: const BorderSide(color: AppTokens.lineStrong),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm - 1),
+          borderRadius: BorderRadius.circular(AppTokens.radiusXs),
           borderSide: const BorderSide(color: AppTokens.lineStrong),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm - 1),
-          borderSide: const BorderSide(color: AppTokens.brandCyan, width: 1.5),
+          borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+          borderSide: const BorderSide(color: AppTokens.brandCyan),
         ),
         hintStyle: const TextStyle(fontSize: 13.5, color: AppTokens.ink4),
       ),

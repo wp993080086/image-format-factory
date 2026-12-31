@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'app_tokens.dart';
@@ -29,6 +31,22 @@ enum LineIcon {
   shield,
   chevronRight,
   reset,
+  link,
+  line,
+  arrow,
+  rectangle,
+  circle,
+  ellipse,
+  mosaicDots,
+  avatar,
+  nickname,
+  trash,
+  clear,
+  alert,
+  cancel,
+  person,
+  fileText,
+  puzzle,
 }
 
 /// 线性 SVG 图标：以 24×24 视口按 [AppTokens] 描边风格绘制。
@@ -509,6 +527,247 @@ class _LineIconPainter extends CustomPainter {
             ..lineTo(8, 9),
           paint,
         );
+      case LineIcon.link:
+        // 链环：两段 45° 胶囊交叠（设计稿 resize link 图标）
+        canvas.save();
+        canvas.translate(12, 12);
+        canvas.rotate(-math.pi / 4);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-10, -4, 12, 8),
+            const Radius.circular(4),
+          ),
+          paint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-2, -4, 12, 8),
+            const Radius.circular(4),
+          ),
+          paint,
+        );
+        canvas.restore();
+      case LineIcon.line:
+        canvas.drawPath(
+          Path()
+            ..moveTo(4, 20)
+            ..lineTo(20, 4),
+          paint,
+        );
+      case LineIcon.arrow:
+        canvas.drawPath(
+          Path()
+            ..moveTo(4, 20)
+            ..lineTo(20, 4),
+          paint,
+        );
+        path
+          ..moveTo(14, 4)
+          ..lineTo(20, 4)
+          ..lineTo(20, 10);
+        canvas.drawPath(path, paint);
+      case LineIcon.rectangle:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4, 6, 16, 12),
+            const Radius.circular(1),
+          ),
+          paint,
+        );
+      case LineIcon.circle:
+        canvas.drawCircle(const Offset(12, 12), 8, paint);
+      case LineIcon.ellipse:
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(12, 12), width: 20, height: 12),
+          paint,
+        );
+      case LineIcon.mosaicDots:
+        for (final center in const [
+          Offset(8, 9),
+          Offset(16, 9),
+          Offset(8, 15),
+          Offset(16, 15),
+          Offset(12, 12),
+        ]) {
+          canvas.drawCircle(center, 1.5, paint..style = PaintingStyle.fill);
+          paint.style = PaintingStyle.stroke;
+        }
+      case LineIcon.avatar:
+        canvas.drawCircle(const Offset(12, 9), 3, paint);
+        path
+          ..moveTo(6, 20)
+          ..arcToPoint(
+            const Offset(18, 20),
+            radius: const Radius.circular(6),
+            clockwise: true,
+          );
+        canvas.drawPath(path, paint);
+      case LineIcon.nickname:
+        for (final (y, x2) in const [(8.0, 20.0), (12.0, 16.0), (16.0, 20.0)]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(4, y)
+              ..lineTo(x2, y),
+            paint,
+          );
+        }
+      case LineIcon.trash:
+        canvas.drawPath(
+          Path()
+            ..moveTo(4, 7)
+            ..lineTo(20, 7),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(10, 4)
+            ..lineTo(14, 4),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(6, 7)
+            ..lineTo(7, 20)
+            ..lineTo(17, 20)
+            ..lineTo(18, 7),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(10, 11)
+            ..lineTo(10, 16),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(14, 11)
+            ..lineTo(14, 16),
+          paint,
+        );
+      case LineIcon.clear:
+        for (final (y, x2) in const [(6.0, 15.0), (11.0, 12.0), (16.0, 12.0)]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(3, y)
+              ..lineTo(x2, y),
+            paint,
+          );
+        }
+        canvas.drawPath(
+          Path()
+            ..moveTo(16, 10)
+            ..lineTo(21, 15),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(21, 10)
+            ..lineTo(16, 15),
+          paint,
+        );
+      case LineIcon.alert:
+        canvas.drawCircle(const Offset(12, 12), 9, paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 8)
+            ..lineTo(12, 13),
+          paint,
+        );
+        _dot(canvas, paint, const Offset(12, 16.5), stroke);
+      case LineIcon.cancel:
+        canvas.drawCircle(const Offset(12, 12), 9, paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(15, 9)
+            ..lineTo(9, 15),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(9, 9)
+            ..lineTo(15, 15),
+          paint,
+        );
+      case LineIcon.person:
+        canvas.drawCircle(const Offset(12, 8), 4, paint);
+        path
+          ..moveTo(4, 21)
+          ..arcToPoint(
+            const Offset(20, 21),
+            radius: const Radius.circular(8),
+            clockwise: true,
+          );
+        canvas.drawPath(path, paint);
+      case LineIcon.fileText:
+        path
+          ..moveTo(6, 3)
+          ..lineTo(15, 3)
+          ..lineTo(19, 7)
+          ..lineTo(19, 21)
+          ..lineTo(5, 21)
+          ..close();
+        canvas.drawPath(path, paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(14, 3)
+            ..lineTo(14, 8)
+            ..lineTo(19, 8),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(9, 13)
+            ..lineTo(16, 13),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(9, 17)
+            ..lineTo(16, 17),
+          paint,
+        );
+      case LineIcon.puzzle:
+        path
+          ..moveTo(9, 4)
+          ..lineTo(15, 4)
+          ..lineTo(15, 6)
+          ..arcToPoint(
+            const Offset(19, 6),
+            radius: const Radius.circular(2),
+            clockwise: true,
+          )
+          ..lineTo(19, 4)
+          ..lineTo(21, 4)
+          ..lineTo(21, 10)
+          ..lineTo(19, 10)
+          ..arcToPoint(
+            const Offset(19, 14),
+            radius: const Radius.circular(2),
+            clockwise: true,
+          )
+          ..lineTo(21, 14)
+          ..lineTo(21, 20)
+          ..lineTo(15, 20)
+          ..lineTo(15, 18)
+          ..arcToPoint(
+            const Offset(11, 18),
+            radius: const Radius.circular(2),
+            clockwise: false,
+          )
+          ..lineTo(11, 20)
+          ..lineTo(4, 20)
+          ..lineTo(4, 14)
+          ..lineTo(6, 14)
+          ..arcToPoint(
+            const Offset(6, 10),
+            radius: const Radius.circular(2),
+            clockwise: false,
+          )
+          ..lineTo(4, 10)
+          ..lineTo(4, 4)
+          ..lineTo(9, 4)
+          ..close();
+        canvas.drawPath(path, paint);
     }
   }
 
