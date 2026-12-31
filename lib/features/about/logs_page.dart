@@ -14,6 +14,7 @@ import '../../services/file/export_service.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/components.dart';
 import '../../ui/line_icon.dart';
+import '../../ui/responsive.dart';
 
 /// 诊断日志页（design/logs.html）：会话分组 + 时间轴日志 + 导出。
 ///
@@ -160,34 +161,75 @@ class _LogsPageState extends ConsumerState<LogsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = appFormOf(context) == AppForm.phone;
     return Scaffold(
       appBar: AppAppBar(
         title: '诊断日志',
+        height: appBarHeightOf(context),
+        leading: const AppBackButton(),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: '导出日志',
+            icon: LineIcon.download,
             onPressed: _exporting ? null : _export,
-            icon: const LineDraw(
-              LineIcon.download,
-              size: 20,
-              color: AppTokens.ink2,
-            ),
           ),
         ],
       ),
       body: AppScreen(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 24),
-        child: ListView(
+        padding: EdgeInsets.zero,
+        child: Stack(
           children: [
-            _MetaBar(sessions: _sessions.length, total: _total),
-            const SizedBox(height: 10),
-            const _TipText(),
-            const SizedBox(height: 16),
-            for (final session in _sessions) ...[
-              _SessionCard(session: session),
-              const SizedBox(height: 16),
-            ],
-            const _EndNote(),
+            Padding(
+              padding: logsPaddingOf(context),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: logsContentMaxWidth(context),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _MetaBar(sessions: _sessions.length, total: _total),
+                      const SizedBox(height: 10),
+                      const _TipText(),
+                      const SizedBox(height: 16),
+                      Expanded(
+                        child: ListView(
+                          key: const PageStorageKey<String>('logs-scroll'),
+                          padding: EdgeInsets.zero,
+                          children: [
+                            for (final session in _sessions) ...[
+                              _SessionCard(session: session),
+                              const SizedBox(height: 16),
+                            ],
+                            const _EndNote(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // 阔直板日志底部渐隐（harmony.css .logs-wrap.clipped::after）
+            if (phone)
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 42,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00EEF3F6), AppTokens.pageBg],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -507,42 +549,123 @@ class _LogRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wide = appFormOf(context) != AppForm.phone;
+    final detail = entry.detail;
+    final time = SizedBox(
+      width: 58,
+      child: Text(
+        entry.time,
+        textAlign: TextAlign.right,
+        style: const TextStyle(
+          fontSize: 10.5,
+          color: AppTokens.ink3,
+          fontFamily: AppTokens.monoFontFamily,
+          fontFamilyFallback: AppTokens.monoFontFallback,
+        ),
+      ),
+    );
+    final dot = Container(
+      width: 9,
+      height: 9,
+      decoration: BoxDecoration(
+        color: _dotColor,
+        shape: BoxShape.circle,
+        boxShadow: const [BoxShadow(color: Color(0xFFFDFEFE), spreadRadius: 3)],
+      ),
+    );
+    final line = Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: _kindBg,
+            borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+            border: Border.all(color: _kindBorder),
+          ),
+          child: Text(
+            _typeLabel,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: _kindColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            entry.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTokens.ink1,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    // 宽屏：说明文案靠右、整行上下居中（设计稿 .dev-dual/.dev-tri/.dev-pc .log-item）
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            time,
+            const SizedBox(width: 8),
+            SizedBox(width: 16, child: Center(child: dot)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    Expanded(child: line),
+                    if (detail != null) ...[
+                      const SizedBox(width: 14),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * 0.5,
+                        ),
+                        child: Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppTokens.ink3,
+                            height: 1.4,
+                            fontFamily: AppTokens.monoFontFamily,
+                            fontFamilyFallback: AppTokens.monoFontFallback,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 58,
-            child: Text(
-              entry.time,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 10.5,
-                color: AppTokens.ink3,
-                fontFamily: AppTokens.monoFontFamily,
-                fontFamilyFallback: AppTokens.monoFontFallback,
-              ),
-            ),
-          ),
+          Padding(padding: const EdgeInsets.only(top: 2), child: time),
           const SizedBox(width: 8),
           SizedBox(
             width: 16,
             child: Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Center(
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: _dotColor,
-                    shape: BoxShape.circle,
-                    boxShadow: const [
-                      BoxShadow(color: Color(0xFFFDFEFE), spreadRadius: 3),
-                    ],
-                  ),
-                ),
-              ),
+              child: Center(child: dot),
             ),
           ),
           const SizedBox(width: 8),
@@ -550,47 +673,11 @@ class _LogRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _kindBg,
-                        borderRadius: BorderRadius.circular(AppTokens.radiusXs),
-                        border: Border.all(color: _kindBorder),
-                      ),
-                      child: Text(
-                        _typeLabel,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                          color: _kindColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        entry.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTokens.ink1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (entry.detail != null) ...[
+                line,
+                if (detail != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    entry.detail!,
+                    detail,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
