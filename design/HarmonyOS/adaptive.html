@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>适配规范 · 鸿蒙多形态适配设计稿</title>
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="harmony.css">
+</head>
+<body class="harmony">
+<header class="h-top">
+  <a class="page-back" href="index.html" title="返回总览"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <h1>鸿蒙多形态适配规范 <small>ADAPTIVE SPEC</small></h1>
+  <nav class="h-nav">
+    <a href="index.html">总览</a>
+    <a href="wide-phone.html">阔直板</a>
+    <a href="dual-fold.html">双折叠</a>
+    <a href="tri-fold.html">三折叠</a>
+    <a href="pc.html">PC</a>
+    <a class="on" href="adaptive.html">适配规范</a>
+  </nav>
+</header>
+
+<main class="h-wrap">
+  <section class="h-hero">
+    <div class="hh-top"><span class="tag">HARMONYOS ADAPTIVE · SPEC v1</span><span class="idx">BREAKPOINTS · HINGE · MATRIX</span></div>
+    <h2>适配规范 <small>窗口宽度决定布局，形态只决定能力边界</small></h2>
+    <p>四种形态共用一套设计令牌与组件，布局锚点是<strong>窗口宽度（vp）</strong>而不是设备名：分屏、自由多窗、折叠展开、PC 拖拽窗口都按窗口宽度重排。折叠形态在铰链处保留 <strong>20vp 空白间隔</strong>——不夸张、刚好够把文字、控件和操作把手从折痕上让开；切换形态只重排，不丢当前编辑会话与页面栈。</p>
+    <div class="hh-specs">
+      <span class="spec-pill"><b>compact</b> &lt; 600vp</span>
+      <span class="spec-pill"><b>medium</b> 600–960vp</span>
+      <span class="spec-pill"><b>unfolded</b> 960–1400vp</span>
+      <span class="spec-pill"><b>wide</b> ≥ 1400vp</span>
+      <span class="spec-pill amber"><b>铰链留白</b> 20vp / 条</span>
+    </div>
+  </section>
+
+  <section class="page-sec">
+    <div class="page-sec-head"><span class="no">01</span><h3>形态与画布尺寸</h3><span class="desc">官方 vp 尺寸 · 设计稿 1vp = 1px</span></div>
+    <div class="spec-card">
+      <table class="h-table">
+        <thead><tr><th>形态</th><th>参考机型</th><th>物理 / 逻辑尺寸</th><th>参考 vp</th><th>断点</th><th>分栏与留白</th></tr></thead>
+        <tbody>
+          <tr><td><b>阔直板</b></td><td>HUAWEI Pura X View（16:9.5）</td><td class="mono">2232×1320 px @3x</td><td class="mono">440 × 744 vp</td><td><span class="mono">compact</span></td><td>单栏；面板贴底、页脚贴底；边距 16vp</td></tr>
+          <tr><td><b>双折叠（展开）</b></td><td>HUAWEI Mate X6 展开态</td><td class="mono">2240×2440 px @3x</td><td class="mono">747 × 813 vp</td><td><span class="mono">medium</span></td><td>左右 <b>5:5 等分</b>：画布 363.5 + 铰链 20 + 面板 363.5 vp</td></tr>
+          <tr><td><b>三折叠（三屏展开）</b></td><td>HUAWEI Mate XT 展开态</td><td class="mono">3184×2232 px @3x</td><td class="mono">1108 × 776 vp</td><td><span class="mono">unfolded</span></td><td>S1+S2 画布 728.7 + 铰链 20 + S3 面板 359.3 vp；画布内 S1|S2 铰链 20vp</td></tr>
+          <tr><td><b>PC / 2in1</b></td><td>HUAWEI MateBook Pro</td><td class="mono">3120×2080 px @1.9</td><td class="mono">1642 × 1094 vp</td><td><span class="mono">wide</span></td><td>画布 1222 + 面板 420 vp；首页 / 关于 / 日志内容限宽 1280 / 1040 / 1100 vp 居中</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:10px;font-size:11.5px;color:var(--ink-3);line-height:1.7">折叠态（双折叠合上 360×813、三折叠单屏 350×776 / 双屏 712×776）沿用现有手机单栏设计（<code>design/*.html</code>），不在本目录重复出稿；展开时仅重排子树并保留选中态与编辑会话。PC 设计稿按 1642×1094 vp 绘制，页面内等比缩放 80% 展示。</p>
+    </div>
+  </section>
+
+  <section class="page-sec">
+    <div class="page-sec-head"><span class="no">02</span><h3>铰链留白规则</h3><span class="desc">20vp 空白间隔 · 控件与操作把手不跨折痕</span></div>
+    <div class="spec-card">
+      <div class="sch-row" style="margin-bottom:14px">
+        <div class="sch-box">
+          <div class="sch phone"><div class="cell">单栏画布<small>无铰链</small></div></div>
+          <div class="sch-cap">阔直板 · 440×744</div>
+        </div>
+        <div class="sch-box">
+          <div class="sch dual" style="width:230px;height:118px">
+            <div class="cell canvas">画布 363.5</div><div class="hinge-ind"></div><div class="cell panel">面板 363.5</div>
+          </div>
+          <div class="sch-cap">双折叠 · 中缝 20vp</div>
+        </div>
+        <div class="sch-box">
+          <div class="sch tri" style="width:270px;height:118px">
+            <div class="cell canvas">S1 画布</div><div class="hinge-ind"></div><div class="cell canvas">S2 画布</div><div class="hinge-ind"></div><div class="cell panel">S3 面板</div>
+          </div>
+          <div class="sch-cap">三折叠 · 两条铰链各 20vp</div>
+        </div>
+        <div class="sch-box">
+          <div class="sch pc" style="width:250px;height:118px">
+            <div class="cell canvas">画布 1222</div><div class="cell panel">面板 420</div>
+          </div>
+          <div class="sch-cap">PC · 无铰链，直接分栏</div>
+        </div>
+      </div>
+      <div class="rule-grid">
+        <div class="rule"><b>留白宽度 20vp（不夸张）</b><span>铰链带占 20vp（约 6.7mm 视觉尺度）；双折叠位于中缝正中（左右各 10vp），三折叠位于 1/3 与 2/3 折痕（各左右 10vp）。带内只保留极淡折痕底纹，不放置任何文字、按钮、输入框与操作把手。</span></div>
+        <div class="rule"><b>双折叠 5:5 分栏</b><span>画布 363.5vp 与操作面板 363.5vp 关于中缝对称；画布右缘、面板左缘各留 16vp 内边距，叠加铰链带后内容距折痕 ≥ 26vp。</span></div>
+        <div class="rule"><b>三折叠画布 S1+S2</b><span>S1+S2 合并为 728.7vp 大画布；S1|S2 铰链带 20vp 覆盖在画布底色上。图像、裁剪选区与标注元素全部落在 S2 单屏内（S1 保留为画布留白安全区），空态选图提示也居中于 S2，画布内容完全不跨折痕。</span></div>
+        <div class="rule"><b>非编辑页同样避让</b><span>首页、关于、日志、批量空态在双折叠按左右两屏分列、在三折叠按三屏分列，列间距 20vp 与铰链带严格对齐；功能卡、日志时间线、隐私条目都不骑在折痕上。</span></div>
+        <div class="rule"><b>面板与页脚</b><span>操作面板 + 页脚按钮整体位于铰链右侧（双折叠 5:5、三折叠 S3、PC 420vp 面板），按钮不跨列；确认弹窗居中于整个窗口，遮罩覆盖全屏。</span></div>
+        <div class="rule"><b>折叠态切换</b><span>合上 / 展开仅重排布局，当前选区、输入值、滚动位置与页面栈保留；禁止在折叠态切换时重新选图或重置编辑会话。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-sec">
+    <div class="page-sec-head"><span class="no">03</span><h3>页面适配矩阵</h3><span class="desc">8 个页面 × 4 种形态</span></div>
+    <div class="spec-card" style="padding:14px 14px 16px">
+      <table class="h-table">
+        <thead><tr><th>页面</th><th>阔直板 440</th><th>双折叠 747</th><th>三折叠 1108</th><th>PC 1642</th></tr></thead>
+        <tbody>
+          <tr><td><b>01 首页</b></td><td>单栏；横幅 + 2 列 × 3 行功能卡 + 标语贴底</td><td>左右两屏：左屏横幅 + 3 卡 + 标语；右屏 3 卡 + 本地离线说明</td><td>三屏分列：S1 横幅 + 离线说明，S2 / S3 各 3 张功能卡（三屏各 1 列）</td><td>限宽 1280 居中；宽幅横幅 + 6 列单行功能卡</td></tr>
+          <tr><td><b>02 裁剪</b></td><td>单栏：画布 + 面板（比例 chips 单行横向滑动）+ 页脚</td><td>5:5 分栏：左画布 / 右面板（比例 chips 换行 + 快捷操作卡）</td><td>S1+S2 大画布 / S3 面板；图像与选区落在 S2 单屏内，不跨折痕</td><td>画布 1222 / 面板 420；大图居中 + 快捷操作卡</td></tr>
+          <tr><td><b>03 尺寸与比例</b></td><td>单栏：画布 + 面板 + 页脚</td><td>5:5 分栏：左画布 / 右面板</td><td>S1+S2 画布 / S3 面板</td><td>画布 / 面板 420</td></tr>
+          <tr><td><b>04 格式转换</b></td><td>单栏：文件卡 + 输出格式 + 质量 / 色度 / 预估体积；导出按钮贴底（安全区 + 16）</td><td>左大预览（空态为选图区）/ 右参数面板 5:5</td><td>左预览（S1+S2，图像在 S2）/ 右参数面板（S3）</td><td>左大预览 / 右参数面板 420；页脚固定导出按钮</td></tr>
+          <tr><td><b>05 标注</b></td><td>单栏：画布 + 9 个工具 chips 单行横向滑动 + 视图 / 模糊</td><td>5:5：左画布 / 右工具面板；顶栏撤销 / 重做 / 删除 / 清空</td><td>S1+S2 画布 / S3 工具面板；图像与标注元素全部落在 S2 单屏内</td><td>画布 / 面板 420；工具面板完整展开</td></tr>
+          <tr><td><b>06 批量处理</b></td><td>单栏：空态选图卡顶部对齐；配置态按原稿密度纵向滚动（内容超 744）；已选图片两列（1 张占满），最多 3 行卡片内滑动</td><td>空态两屏（选图卡 + 配置 / 流程说明）；B/C/D 左列表 / 右配置 5:5</td><td>空态三屏引导；B/C/D 左侧 S1/S2 双列图片卡（列距 36 避开铰链）/ 右侧 S3 配置</td><td>空态限宽双卡；B/C/D 左 2 列图片卡 / 右 420 配置</td></tr>
+          <tr><td><b>07 关于</b></td><td>单栏：应用信息 + 隐私说明 + 日志入口 + 开源许可</td><td>左屏：应用信息 + 隐私说明；右屏：诊断日志 + 开源许可</td><td>三屏分列：S1 信息 + 日志入口 / S2 隐私说明 / S3 开源许可 + 离线说明</td><td>限宽 1040 双列</td></tr>
+          <tr><td><b>08 诊断日志</b></td><td>单栏时间线；超出可视区可滚动（底部渐隐提示）</td><td>左屏：统计 + 提示 + 当前会话；右屏：历史会话 2 / 1</td><td>三屏按会话分列：S1 当前（含统计）/ S2 昨天 / S3 更早</td><td>限宽 1100 双列：当前会话 / 历史会话</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="page-sec">
+    <div class="page-sec-head"><span class="no">04</span><h3>组件与交互约定</h3><span class="desc">在现有设计规范基础上补充宽屏规则</span></div>
+    <div class="spec-card">
+      <div class="rule-grid">
+        <div class="rule"><b>顶栏与页脚</b><span>顶栏横跨整窗：返回 + 居中标题 + 右侧操作（标注 4 个图标、日志导出、批量导出中取消）。宽屏分栏时，主操作按钮固定在右面板底部页脚（重选 32% + 导出 1:1 比例沿用手机稿），不悬浮在画布上。</span></div>
+        <div class="rule"><b>chips 换行与横向滑动</b><span>双折叠 / 三折叠 / PC 将比例 / 格式 / 标注工具 chips 改为换行全展示（<code>flex-wrap</code>）；阔直板裁剪比例与标注工具 chips 保持单行横向滑动（<code>chips-scroll</code>），把纵向空间让给画布。</span></div>
+        <div class="rule"><b>进入即选图约定</b><span>沿用项目约定：空态画布为可点击虚线框，点击即拉起选图；面板控件保持正常外观，未选图时点击统一 toast 拦截（静态稿中导出按钮按设计规范画 disabled 态）。</span></div>
+        <div class="rule"><b>紧凑配置面板</b><span>双折叠 / 三折叠批量配置面板使用紧凑间距（card 12、chip 5×9、slider margin 9、行内滑杆 亮度 / 对比度 / 饱和度），无需折叠即可在 776vp 高度内完整展示；PC 面板与阔直板单栏批量页使用常规间距（阔直板配置态按原稿密度纵向滚动）。</span></div>
+        <div class="rule"><b>弹窗与遮罩</b><span>重选二次确认弹窗居中于内容区（宽 320–360vp），遮罩覆盖画布与面板；导出中批量页可在顶栏右侧取消。</span></div>
+        <div class="rule"><b>首页网格列数</b><span>阔直板 2 列、双折叠每屏 1 列（两屏共 6 卡）、三折叠每屏 1 列（S2/S3 各 3 卡）、PC 6 列单行；横幅在双折叠 / 三折叠按单屏宽度铺放，避免机器人主体压在折痕上。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-sec">
+    <div class="page-sec-head"><span class="no">05</span><h3>与现有代码的映射</h3><span class="desc">lib/ui/responsive.dart 当前实现 → 本设计稿</span></div>
+    <div class="spec-card">
+      <table class="h-table">
+        <thead><tr><th>项</th><th>当前实现</th><th>本设计稿</th><th>建议</th></tr></thead>
+        <tbody>
+          <tr><td>断点</td><td class="mono">compact &lt;600 / medium &lt;960 / unfolded &lt;1400 / wide ≥1400</td><td>一致</td><td class="ok">保留</td></tr>
+          <tr><td>宽屏阈值</td><td class="mono">isWideEditorLayout: width ≥ 760</td><td>双折叠 747 也要左右分栏</td><td>阈值下调至 <b>≥ 700</b> 或按断点 medium 且近方形启用</td></tr>
+          <tr><td>面板宽度</td><td class="mono">340 / 380 / 420（&lt;960 / &lt;1400 / ≥1400）</td><td>双折叠 5:5（363.5）、三折叠 S3 1/3（359.3）、PC 420</td><td>双折叠改为 <b>50% 减去 10vp 铰链</b>；三折叠 <b>1/3 屏宽减 10vp</b>；PC 420</td></tr>
+          <tr><td>铰链留白</td><td class="mono">暂无</td><td>20vp 空白带 + 避让布局</td><td>分栏容器预留 20vp gap，并按窗口 1/3、2/3 绘制铰链带</td></tr>
+          <tr><td>PC 内容限宽</td><td class="mono">1040 / 1280（unfolded / wide）</td><td>首页 1280、关于 1040、日志 1100</td><td class="ok">基本一致，日志可单独限宽 1100</td></tr>
+          <tr><td>首页列数</td><td class="mono">2 / 3 / 4 / 6</td><td>2 / 3（双折叠）/ 三折叠每屏 1 列或 6 列单行 / 6</td><td>双折叠保持 3 列；三折叠建议按屏分列（避免卡片骑折痕）</td></tr>
+          <tr><td>PC 窗口下限</td><td class="mono">minWidth 800 / minHeight 600（ohos）</td><td>800×600 → medium 断点（双折叠布局）</td><td class="ok">保留，配合 700 宽屏阈值回落单栏</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
