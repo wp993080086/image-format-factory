@@ -92,6 +92,7 @@ svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke
   background-size:20px 20px,20px 20px,100% 100%;
   padding:16px 16px 24px;scrollbar-width:none;position:relative}
 .screen::-webkit-scrollbar{display:none}
+.screen.home-screen{padding-top:0}
 /* 极淡扫描线，缓慢下移（机械校准感） */
 .screen::after{content:"";position:absolute;left:0;right:0;top:0;height:120px;pointer-events:none;z-index:1;
   background:linear-gradient(180deg,transparent,rgba(43,135,148,.05),transparent);
@@ -138,8 +139,8 @@ svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke
 .list-row .lt b{font-size:13.5px;font-weight:620;display:block;letter-spacing:-.1px;color:var(--ink-1)}
 .list-row .lt small{font-size:11.5px;color:var(--ink-3);display:block;margin-top:3px;line-height:1.45}
 .list-row .chev{width:16px;height:16px;color:var(--ink-4)}
-.seg{display:flex;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px;gap:2px;margin-bottom:10px}
-.seg button{flex:1;border:0;background:transparent;font-family:var(--font);font-size:12.5px;font-weight:520;color:var(--ink-3);padding:9px 4px;border-radius:var(--r-xs);cursor:pointer;white-space:nowrap;transition:all var(--t-base) var(--ease)}
+.seg{display:flex;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--r-md);padding:3px;gap:2px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;font-family:var(--font);font-size:12.5px;font-weight:520;color:var(--ink-3);padding:9px 4px;border-radius:var(--r-sm);cursor:pointer;white-space:nowrap;transition:all var(--t-base) var(--ease)}
 .seg button:hover{color:var(--ink-1)}
 .seg button.active{background:linear-gradient(135deg,#fff,#f4f8f9);color:var(--brand-deep);font-weight:660;box-shadow:0 1px 3px rgba(30,60,72,.14),inset 0 0 0 1px rgba(43,135,148,.28)}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}
@@ -211,7 +212,7 @@ svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke
 .home-screen .feature:hover .fno{color:var(--accent-amber);opacity:1}
 
 /* 首页像素机械流水线（390×120 等比缩放） */
-.home-gauge.engine-card{display:block;padding:0;line-height:0;margin-bottom:16px}
+.home-gauge.engine-card{display:block;padding:0;line-height:0;margin:0 -16px 16px}
 .engine-anim{display:block;width:100%;height:auto;aspect-ratio:390/120;shape-rendering:crispEdges}
 .engine-anim text{font-family:var(--mono);font-weight:700;letter-spacing:.6px}
 .engine-anim .px-t1{font-size:7px;fill:var(--brand-cyan)}
@@ -261,7 +262,7 @@ svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke
   .px-led,.px-conveyor,.px-roller,.px-pkg,.px-eye,.px-core,.px-arm-l,.px-arm-r,.px-claw-l,.px-claw-r{animation:none}
 }
 
-.home-sign{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:26px;color:var(--ink-4);font-size:11.5px;font-weight:540;letter-spacing:.5px;position:relative}
+.home-sign{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:20px;color:var(--ink-4);font-size:11.5px;font-weight:540;letter-spacing:.5px;position:relative}
 .home-sign-mark{display:grid;place-items:center;color:var(--accent-amber);animation:glowPulse 2.6s ease-in-out infinite}
 .home-sign-mark-r{animation-delay:1.3s}
 .home-sign-mark svg{width:14px;height:14px;fill:currentColor;stroke:none}
@@ -401,7 +402,7 @@ body.detail{background:radial-gradient(1000px 500px at 50% -5%,rgba(43,135,148,.
 
 /* ---------- 截图还原：全宽画布 + 面板 ---------- */
 .screen.flush{padding:0;display:flex;flex-direction:column}
-.export-screen{display:flex;flex-direction:column;padding-bottom:16px}
+.export-screen{display:flex;flex-direction:column;padding-bottom:8px}
 .export-screen > .btn{margin-top:auto}
 .shot-canvas{padding:16px;background-color:var(--page-bg);
   background-image:linear-gradient(rgba(43,95,110,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(43,95,110,.04) 1px,transparent 1px);
@@ -421,15 +422,14 @@ body.detail{background:radial-gradient(1000px 500px at 50% -5%,rgba(43,135,148,.
 .crop-handle.ml{top:50%;left:-7px;transform:translateY(-50%)}.crop-handle.mr{top:50%;right:-7px;transform:translateY(-50%)}
 .shot-panel{background:linear-gradient(180deg,#f7fafb,#f0f4f6);border-top:1px solid var(--line);padding:14px 16px 15px;position:relative}
 .shot-panel::before{content:"";position:absolute;top:-1px;left:0;width:42%;height:1px;background:linear-gradient(90deg,var(--brand-cyan),transparent)}
-.shot-panel .seg{border:1px solid var(--line-strong);background:var(--surface-3);border-radius:var(--r-sm);padding:3px;gap:3px;margin-bottom:11px}
-.shot-panel .seg button{border-radius:var(--r-xs);font-size:13px;padding:9px 4px}
+.shot-panel .seg{border:1px solid var(--line-strong);background:var(--surface-3);border-radius:var(--r-md);padding:3px;gap:3px;margin-bottom:11px}
+.shot-panel .seg button{border-radius:var(--r-sm);font-size:13px;padding:9px 4px}
 .shot-panel .head-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
 .shot-panel .head-row .seg{width:150px;flex:0 0 150px;margin:0}
 .shot-panel .chips-scroll{margin:0 -16px 12px;padding:2px 16px 7px}
 .shot-panel .input-row{margin-bottom:7px}
 .shot-panel .input-row .icon-btn{width:34px;height:34px;flex:0 0 34px}
-.shot-footer{padding:12px 16px 20px;background-color:var(--page-bg);
-  background-image:linear-gradient(rgba(43,95,110,.04) 1px,transparent 1px);background-size:20px 20px}
+.shot-footer{padding:10px 16px 8px}
 .shot-note{font-size:11.5px;color:var(--ink-3);line-height:1.5}
 
 /* ---------- 已选图片卡 ---------- */

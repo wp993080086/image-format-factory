@@ -142,9 +142,10 @@ void main() {
       final blurSlider = find.byWidgetPredicate(
         (w) => w is Slider && w.divisions == null,
       );
+      // 整图模糊行去掉左侧图标后，滑块比像素块行（带 50+32 标签列）长 24
       expect(
-        tester.getRect(blockSlider).width,
-        closeTo(tester.getRect(blurSlider).width, 2),
+        tester.getRect(blurSlider).width,
+        closeTo(tester.getRect(blockSlider).width + 24, 2),
       );
     });
   }
@@ -276,20 +277,40 @@ void main() {
     expect(panel.left, greaterThanOrEqualTo(canvas.right - 1));
   });
 
-  testWidgets('首页流水线横幅在各断点铺满内容列宽度', (tester) async {
-    for (final size in const <Size>[
-      Size(390, 844),
-      Size(900, 1000),
-      Size(1200, 2200),
-      Size(2400, 2200),
+  testWidgets('首页横幅通栏贴顶贴边，下方功能网格按形态边距与限宽排布', (tester) async {
+    for (final c in const <(Size, double, double)>[
+      // 尺寸, 网格宽, 应用栏高
+      (Size(390, 844), 358, 50),
+      (Size(747, 813), 699, 50),
+      (Size(1100, 2200), 1032, 50),
+      (Size(1642, 1094), 1280, 52),
     ]) {
+      final size = c.$1;
       await _boot(tester, size);
       final banner = tester.getRect(find.byType(EngineAnimation));
       final grid = tester.getRect(find.byType(GridView));
+      expect(banner.left, closeTo(0, 1), reason: '${size.width} banner 左边贴边');
       expect(
         banner.width,
-        closeTo(grid.width, 2),
-        reason: '${size.width}×${size.height} banner 应与功能网格同宽',
+        closeTo(size.width, 1),
+        reason: '${size.width} banner 通栏满宽',
+      );
+      expect(
+        banner.top,
+        closeTo(c.$3, 1),
+        reason: '${size.width} banner 顶部贴应用栏',
+      );
+      expect(grid.width, closeTo(c.$2, 1), reason: '${size.width} 功能网格内容宽');
+      expect(
+        grid.center.dx,
+        closeTo(size.width / 2, 1),
+        reason: '${size.width} 功能网格水平居中',
+      );
+      // 标语与功能卡间距严格 20（网格默认内边距会把底部安全区算进去）
+      expect(
+        tester.getRect(find.text('让每一张图片，刚刚好')).top - grid.bottom,
+        closeTo(20, 1),
+        reason: '${size.width} 标语与功能卡间距应为 20',
       );
     }
   });
@@ -348,7 +369,11 @@ void main() {
     );
     final exportRect = tester.getRect(exportButton);
     expect(exportRect.right, closeTo(1000 - 16, 1), reason: '导出按钮应有 16px 右边距');
-    expect(exportRect.bottom, closeTo(1000 - 16, 1), reason: '导出按钮底部应为 16px');
+    expect(
+      exportRect.bottom,
+      closeTo(1000 - 16, 1),
+      reason: '导出按钮距底 16px，底边与左侧画布虚线框对齐',
+    );
 
     // 宽屏 chips 换行展示（.chips wrap）
     for (final label in ['文字', '直线', '箭头', '矩形', '圆形']) {
@@ -371,13 +396,21 @@ void main() {
     ]) {
       await _boot(tester, c.$1);
       final banner = tester.getRect(find.byType(EngineAnimation));
+      final grid = tester.getRect(find.byType(GridView));
       expect(
         banner.width,
+        closeTo(c.$1.width, 1),
+        reason: '${c.$1.width} 横幅通栏满宽',
+      );
+      expect(banner.left, closeTo(0, 1), reason: '${c.$1.width} 横幅左边贴边');
+      expect(banner.top, closeTo(c.$4, 1), reason: '${c.$1.width} 横幅顶部贴应用栏');
+      expect(
+        grid.width,
         closeTo(c.$2, 1),
         reason: '${c.$1.width} 首页内容宽应为 ${c.$2}',
       );
       expect(
-        banner.center.dx,
+        grid.center.dx,
         closeTo(c.$1.width / 2, 1),
         reason: '${c.$1.width} 首页内容应水平居中',
       );
@@ -399,6 +432,32 @@ void main() {
       expect(footer.width, closeTo(c.$3, 1));
       expect(panel.right, closeTo(c.$1.width, 1));
       // 返回首页，避免下一轮复用导航栈留在标注页
+      await tester.tap(find.byType(AppBackButton).first);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('宽屏批量空态：左栏不显示「选择图片」标题，选图区自顶部起排', (tester) async {
+    for (final c in const <(Size, double, double)>[
+      // 尺寸, 应用栏高, 左栏上内边距
+      (Size(747, 813), 50, 16),
+      (Size(1100, 776), 50, 18),
+      (Size(1642, 1094), 52, 26),
+    ]) {
+      await _boot(tester, c.$1);
+      await tester.tap(find.text('批量处理'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('选择图片'),
+        findsNothing,
+        reason: '${c.$1.width} 批量空态左栏不应出现标题',
+      );
+      final pick = tester.getRect(find.byType(AppPickEmpty).first);
+      expect(
+        pick.top,
+        closeTo(c.$2 + c.$3, 1),
+        reason: '${c.$1.width} 选图区应自左栏顶部内边距起排',
+      );
       await tester.tap(find.byType(AppBackButton).first);
       await tester.pumpAndSettle();
     }

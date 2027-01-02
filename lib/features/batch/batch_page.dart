@@ -464,10 +464,7 @@ class _BatchListPane extends StatelessWidget {
     final items = state.items;
     final empty = items.isEmpty;
     final busy = state.busy;
-    final title = empty ? '选择图片' : '已选图片';
-    final subtitle = empty
-        ? '多图一次配置：格式 / 调色 / 水印 / 标注，可导出动图'
-        : state.stage == BatchStage.running
+    final subtitle = state.stage == BatchStage.running
         ? '${items.length} 张 · 正在导出…'
         : '${items.length} 张 · 共 ${_totalSizeOf(items)}';
 
@@ -476,34 +473,35 @@ class _BatchListPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight(680),
-                        color: AppTokens.ink1,
+          // 空态左栏只保留选图区（不显示「选择图片」标题）；已选后才出现标题行
+          if (!empty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '已选图片',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight(680),
+                          color: AppTokens.ink1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppTokens.ink3,
-                        fontFamily: AppTokens.monoFontFamily,
-                        fontFamilyFallback: AppTokens.monoFontFallback,
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTokens.ink3,
+                          fontFamily: AppTokens.monoFontFamily,
+                          fontFamilyFallback: AppTokens.monoFontFallback,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (!empty) ...[
                 const SizedBox(width: 10),
                 GradientButton.icon(
                   onPressed: busy ? null : notifier.pickImages,
@@ -520,9 +518,9 @@ class _BatchListPane extends StatelessWidget {
                   ),
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 14),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (empty)
             Expanded(
               child: AppPickEmpty(
@@ -677,7 +675,7 @@ class _WideBatchCard extends StatelessWidget {
   }
 }
 
-/// 宽屏空态右栏（设计稿 .batch-config）：可统一配置项 + 处理流程。
+/// 宽屏空态右栏（设计稿 .batch-config）：可统一配置项。
 class _BatchEmptyInfo extends StatelessWidget {
   const _BatchEmptyInfo();
 
@@ -690,46 +688,20 @@ class _BatchEmptyInfo extends StatelessWidget {
       (LineIcon.nickname, '文字水印', '位置 / 字号 / 透明度 / 颜色'),
       (LineIcon.annotate, '标注与动效', '统一套用，可导出动图'),
     ];
-    const steps = <(String, String, String)>[
-      ('1', '选择图片', '支持多选，长按可连续选择'),
-      ('2', '统一配置', '格式 / 调色 / 水印一次设置'),
-      ('3', '批量导出', '逐张确认保存位置并查看结果'),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionLabel('批量可统一配置', top: 0),
-              for (var i = 0; i < configs.length; i++)
-                _InfoRow(
-                  icon: configs[i].$1,
-                  title: configs[i].$2,
-                  subtitle: configs[i].$3,
-                  divider: i != configs.length - 1,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionLabel('处理流程', top: 0),
-              for (var i = 0; i < steps.length; i++)
-                _StepRow(
-                  number: steps[i].$1,
-                  title: steps[i].$2,
-                  subtitle: steps[i].$3,
-                  divider: i != steps.length - 1,
-                ),
-            ],
-          ),
-        ),
-      ],
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionLabel('批量可统一配置', top: 0),
+          for (var i = 0; i < configs.length; i++)
+            _InfoRow(
+              icon: configs[i].$1,
+              title: configs[i].$2,
+              subtitle: configs[i].$3,
+              divider: i != configs.length - 1,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -784,81 +756,6 @@ class _InfoRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight(620),
-                    color: AppTokens.ink1,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: AppTokens.ink3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
-    required this.title,
-    required this.subtitle,
-    required this.divider,
-  });
-
-  final String number;
-  final String title;
-  final String subtitle;
-  final bool divider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: divider
-            ? const Border(bottom: BorderSide(color: AppTokens.line))
-            : null,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: AppTokens.brandGradient,
-              boxShadow: AppTokens.glowCyan,
-            ),
-            child: Text(
-              number,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontFamily: AppTokens.monoFontFamily,
-                fontFamilyFallback: AppTokens.monoFontFallback,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight(650),
                     color: AppTokens.ink1,
                   ),
                 ),

@@ -283,12 +283,6 @@ class _DisabledPanel extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              const LineDraw(
-                LineIcon.mosaicDots,
-                size: 16,
-                color: AppTokens.ink2,
-              ),
-              const SizedBox(width: AppTokens.spaceSm),
               const Text(
                 '整图模糊',
                 style: TextStyle(
@@ -1285,8 +1279,6 @@ class _AnnotateEditorState extends ConsumerState<_AnnotateEditor> {
     final blur = widget.state.blur;
     return Row(
       children: [
-        const LineDraw(LineIcon.mosaicDots, size: 16, color: AppTokens.ink2),
-        const SizedBox(width: AppTokens.spaceSm),
         const Text(
           '整图模糊',
           style: TextStyle(

@@ -6,11 +6,12 @@ import 'package:flutter/scheduler.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/responsive.dart';
 
-/// 首页像素流水线横幅：宽度变化时延展传送带与工位，机器人保持 1:1 比例居中。
+/// 首页像素流水线横幅：通栏贴顶贴边，宽度变化时延展传送带与工位，机器人保持
+/// 1:1 比例居中。
 ///
 /// 两种画幅对应设计稿：
-/// - 阔直板 / 双折叠：390×120 / 699×120 横条（包裹沿传送带循环）；
-/// - 三折叠 / PC：1040×170 宽幅（机器人居中下移，包裹停在右侧工位）。
+/// - 阔直板 / 双折叠：440×120 / 747×120 横条（包裹沿传送带循环）；
+/// - 三折叠 / PC：1108×170 / 1642×170 宽幅（机器人居中，包裹停在工位）。
 class EngineAnimation extends StatefulWidget {
   const EngineAnimation({super.key});
 
@@ -54,7 +55,7 @@ class _EngineAnimationState extends State<EngineAnimation>
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
-            : 390.0;
+            : 440.0;
         return SizedBox(
           width: width,
           height: width / aspect,
@@ -139,16 +140,15 @@ class _EnginePainter extends CustomPainter {
       beltTop,
       beltHeight,
       t,
-      rollers: const [
-        Offset(100, 144),
-        Offset(334, 144),
-        Offset(704, 144),
-        Offset(940, 144),
-      ],
+      rollers: _evenRollers(
+        w,
+        count: math.max(3, (w / 115).round()),
+        y: beltTop + beltHeight / 2,
+      ),
     );
-    _busyPackages(canvas, beltTop);
+    _busyPackages(canvas, w, beltTop);
     _armsAt(canvas, w, beltTop, t);
-    _footer(canvas, w, baseline: 163, left: 14, right: w - 14);
+    _footer(canvas, w, baseline: 163, left: 14, right: w - 12);
   }
 
   @override
@@ -200,7 +200,7 @@ class _EnginePainter extends CustomPainter {
       const Color(0xFF2B8794),
     ];
     final t = seconds.value;
-    final ledStart = w - 95;
+    final ledStart = w - 94;
     for (var i = 0; i < ledColors.length; i++) {
       final color = ledColors[i];
       final phase = (t / 1.6 + i * (0.5 / 1.6)) % 1;
@@ -450,9 +450,17 @@ class _EnginePainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _busyPackages(Canvas canvas, double beltTop) {
-    _drawPackage(canvas, 760, beltTop - 18, 1, odd: true);
-    _drawPackage(canvas, 880, beltTop - 18, 1);
+  void _busyPackages(Canvas canvas, double w, double beltTop) {
+    // 与设计稿一致：按 1040 基准宽比例分布（左侧 1 个 + 右侧 2 个）
+    _drawPackage(canvas, (w * 150 / 1040).roundToDouble(), beltTop - 18, 1);
+    _drawPackage(
+      canvas,
+      (w * 760 / 1040).roundToDouble(),
+      beltTop - 18,
+      1,
+      odd: true,
+    );
+    _drawPackage(canvas, (w * 880 / 1040).roundToDouble(), beltTop - 18, 1);
   }
 
   void _arms(Canvas canvas, double t) {

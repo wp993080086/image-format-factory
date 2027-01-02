@@ -37,13 +37,13 @@ double appContentMaxWidth(AppBreakpoint breakpoint) => switch (breakpoint) {
   _ => double.infinity,
 };
 
-/// 首页内容最大宽度：双折叠 699、三折叠 1040、PC 1280，单栏手机不限。
+/// 首页内容区最大宽度（含左右内边距）：双折叠 747、三折叠 1108、PC 1364，手机不限。
 double homeContentMaxWidth(BuildContext context) =>
     switch (appFormOf(context)) {
       AppForm.phone => double.infinity,
-      AppForm.dual => 699,
-      AppForm.tri => 1040,
-      AppForm.pc => 1280,
+      AppForm.dual => 747,
+      AppForm.tri => 1108,
+      AppForm.pc => 1364,
     };
 
 /// 关于页内容最大宽度：手机 600，其余形态统一 1080。
@@ -59,12 +59,12 @@ double logsContentMaxWidth(BuildContext context) =>
       AppForm.pc => 1100,
     };
 
-/// 首页外边距（对应设计稿 .home-wrap）。
+/// 首页横幅下方内容区外边距（对应设计稿 .home-inner，横幅通栏贴顶贴边）。
 EdgeInsets homePaddingOf(BuildContext context) => switch (appFormOf(context)) {
-  AppForm.phone => const EdgeInsets.fromLTRB(16, 14, 16, 16),
-  AppForm.dual => const EdgeInsets.symmetric(vertical: 22, horizontal: 24),
-  AppForm.tri => const EdgeInsets.symmetric(vertical: 18, horizontal: 34),
-  AppForm.pc => const EdgeInsets.symmetric(vertical: 26, horizontal: 42),
+  AppForm.phone => const EdgeInsets.fromLTRB(16, 0, 16, 16),
+  AppForm.dual => const EdgeInsets.fromLTRB(24, 0, 24, 22),
+  AppForm.tri => const EdgeInsets.fromLTRB(34, 0, 34, 18),
+  AppForm.pc => const EdgeInsets.fromLTRB(42, 0, 42, 26),
 };
 
 /// 关于页外边距（对应设计稿 .about-wrap）。
@@ -83,12 +83,13 @@ EdgeInsets logsPaddingOf(BuildContext context) => switch (appFormOf(context)) {
   AppForm.pc => const EdgeInsets.symmetric(vertical: 20, horizontal: 34),
 };
 
-/// 首页横幅宽高比：阔直板与双折叠为 120 高横条，三折叠/PC 为 1040×170。
+/// 首页横幅宽高比：横幅通栏贴边，按各形态屏宽绘制（440/747×120，1108/1642×170）。
 double homeAnimationAspect(BuildContext context) =>
     switch (appFormOf(context)) {
-      AppForm.phone => 390 / 120,
-      AppForm.dual => 699 / 120,
-      AppForm.tri || AppForm.pc => 1040 / 170,
+      AppForm.phone => 440 / 120,
+      AppForm.dual => 747 / 120,
+      AppForm.tri => 1108 / 170,
+      AppForm.pc => 1642 / 170,
     };
 
 /// 编辑页在展开态是否采用左右分栏（画布在左、属性面板在右）。
@@ -113,14 +114,15 @@ EdgeInsets editorPanelPadding(BuildContext context) =>
 /// 单栏堆叠面板内边距（设计稿 .stack-panel）。
 const EdgeInsets editorStackPanelPadding = EdgeInsets.fromLTRB(16, 12, 16, 10);
 
-/// 分栏页脚内边距（设计稿 .panel-footer）。
+/// 分栏页脚内边距（设计稿 .panel-footer：按钮底边与左侧画布虚线框底边对齐，
+/// 距底 16vp；PC 左右 24）。
 EdgeInsets editorPanelFooterPadding(BuildContext context) =>
     appFormOf(context) == AppForm.pc
-    ? const EdgeInsets.fromLTRB(24, 12, 24, 20)
-    : const EdgeInsets.fromLTRB(16, 10, 16, 16);
+    ? const EdgeInsets.fromLTRB(24, 8, 24, 16)
+    : const EdgeInsets.fromLTRB(16, 8, 16, 16);
 
-/// 单栏堆叠页脚内边距（设计稿 .stack-footer）。
-const EdgeInsets editorStackFooterPadding = EdgeInsets.fromLTRB(16, 10, 16, 14);
+/// 单栏堆叠页脚内边距（设计稿 .stack-footer：按钮悬浮贴底 8vp）。
+const EdgeInsets editorStackFooterPadding = EdgeInsets.fromLTRB(16, 8, 16, 8);
 
 /// 应用栏高度：常规 50vp（鸿蒙稿 .dev-appbar），PC 52vp。
 double appBarHeightOf(BuildContext context) =>
@@ -255,12 +257,50 @@ class _AppEditorLayoutState extends State<AppEditorLayout>
           Expanded(child: widget.canvas),
           SizedBox(
             width: panelWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: widget.panel),
-                widget.footer,
-              ],
+            // 右侧整列为连续的面板底：渐变背景 + 左边框 + 竖向渐隐线贯穿
+            // 滚动区与底部悬浮按钮，按钮直接浮在面板背景上（设计稿 .pane-panel）
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFF8FAFB), AppTokens.surface2],
+                ),
+                border: Border(left: BorderSide(color: AppTokens.line)),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x992B8794),
+                            Color(0x002B8794),
+                            Color(0x002B8794),
+                            Color(0x61D3902F),
+                          ],
+                          stops: [0, 0.3, 0.7, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: widget.panel),
+                      widget.footer,
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -453,7 +453,10 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _qualityControl(params, notifier),
-                const SectionLabel('色度抽样', top: 10, bottom: 7),
+                const Padding(
+                  padding: EdgeInsets.only(top: 10, bottom: 7),
+                  child: AppFieldLabel('色度抽样'),
+                ),
                 AppSegmented<JpegChromaOption>(
                   segments: [
                     for (final option in JpegChromaOption.values)
@@ -581,7 +584,7 @@ class _ExportParamsSectionState extends ConsumerState<ExportParamsSection> {
               child: content,
             ),
           ),
-          AppPanelFooter(stackedBorder: false, child: submit),
+          AppPanelFooter(child: submit),
         ],
       );
     }
@@ -1211,7 +1214,7 @@ class _EmptyView extends StatelessWidget {
             ),
           ),
         ),
-        AppPanelFooter(stackedBorder: false, child: submit),
+        AppPanelFooter(child: submit),
       ],
     );
   }
@@ -1238,7 +1241,10 @@ class _EmptyParamsCard extends StatelessWidget {
             divisions: 99,
             valueText: '85',
           ),
-          const SectionLabel('色度抽样', top: 10, bottom: 7),
+          const Padding(
+            padding: EdgeInsets.only(top: 10, bottom: 7),
+            child: AppFieldLabel('色度抽样'),
+          ),
           AppSegmented<String>(
             segments: const [
               (value: 'yuv420', label: '体积优先'),

@@ -581,6 +581,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('色度抽样'), findsOneWidget);
+    // 标题样式与上方「质量」一致（同一字段标题组件）
+    expect(find.widgetWithText(AppFieldLabel, '色度抽样'), findsOneWidget);
+    expect(find.widgetWithText(AppFieldLabel, '质量'), findsOneWidget);
     expect(find.text('体积优先'), findsOneWidget);
     expect(find.text('保留色彩'), findsOneWidget);
     // 选项只显示简短中文，术语与说明放在底部
@@ -1202,14 +1205,14 @@ void main() {
     final slider = tester.widget<Slider>(blockSlider);
     expect(slider.min, 0);
     expect(slider.max, 2);
-    // 与上方整图模糊滑块等长
+    // 整图模糊行去掉左侧图标后，像素块滑块比模糊滑块短 24（像素块标签列更宽）
     final blurSlider = find.byWidgetPredicate(
       (w) => w is Slider && w.divisions == null,
     );
     expect(blurSlider, findsOneWidget);
     expect(
       tester.getRect(blockSlider).width,
-      closeTo(tester.getRect(blurSlider).width, 2),
+      closeTo(tester.getRect(blurSlider).width - 24, 2),
     );
 
     // 标签与滑块之间留出间距，thumb 在最左时不再压住「块」字

@@ -564,46 +564,12 @@ class AppPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isWideEditorLayout(context)) {
-      return Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF8FAFB), AppTokens.surface2],
-          ),
-          border: Border(left: BorderSide(color: AppTokens.line)),
-        ),
-        child: Stack(
-          children: [
-            // 左侧竖向渐隐线（.pane-panel::before）
-            const Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x992B8794),
-                      Color(0x002B8794),
-                      Color(0x002B8794),
-                      Color(0x61D3902F),
-                    ],
-                    stops: [0, 0.3, 0.7, 1],
-                  ),
-                ),
-              ),
-            ),
-            SingleChildScrollView(
-              key: const PageStorageKey<String>('app-editor-panel'),
-              padding: editorPanelPadding(context),
-              child: child,
-            ),
-          ],
-        ),
+      // 宽屏分栏的面板背景、左边框与竖向渐隐线由 AppEditorLayout 的整列面板
+      // 统一绘制（覆盖滚动区与底部悬浮按钮），这里只负责可滚动内容
+      return SingleChildScrollView(
+        key: const PageStorageKey<String>('app-editor-panel'),
+        padding: editorPanelPadding(context),
+        child: child,
       );
     }
     return Container(
@@ -1462,6 +1428,25 @@ class AppChipGroup<T> extends StatelessWidget {
 }
 
 /// 「标签 + 当前值 + 滑条」参数控件（质量、压缩级别等），全项目统一样式。
+/// 卡片内字段标题（与「质量」标签同款：13 / 640 / ink-1，无前缀竖条）。
+class AppFieldLabel extends StatelessWidget {
+  const AppFieldLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight(640),
+        color: AppTokens.ink1,
+      ),
+    );
+  }
+}
+
 class AppSliderField extends StatelessWidget {
   const AppSliderField({
     super.key,
@@ -1500,14 +1485,7 @@ class AppSliderField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight(640),
-                color: AppTokens.ink1,
-              ),
-            ),
+            AppFieldLabel(label),
             if (hint != null) ...[
               const SizedBox(width: 4),
               Text(
@@ -1764,7 +1742,7 @@ class AppSegmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: AppTokens.surface3,
-        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
         border: Border.all(
           color: bordered ? AppTokens.lineStrong : AppTokens.line,
         ),
@@ -1789,7 +1767,7 @@ class AppSegmented<T> extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: [Colors.white, Color(0xFFF4F8F9)],
                     ),
-                    borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                     border: Border.all(color: const Color(0x472B8794)),
                     boxShadow: const [
                       BoxShadow(
@@ -2270,55 +2248,25 @@ class AppOutlineButton extends StatelessWidget {
   }
 }
 
-/// 编辑页页脚容器（设计稿 .panel-footer / .stack-footer）。
+/// 底部操作区（设计稿 .panel-footer / .stack-footer）：按钮独立悬浮贴底。
 ///
-/// 宽屏分栏时固定在右侧面板底部（渐变底 + 顶部分隔线）；单栏堆叠时贴在
-/// 页面底部（pageBg + 网格线顶边）。[stackedBorder] 为 false 时用于导出页
-/// 单栏贴底按钮（不画顶部分隔线，底部安全区 + 16）。
+/// 不铺背景、不画顶部分隔线，也不叠加底部安全区：按钮按设计稿直接悬浮在
+/// 面板/页面背景上，距屏幕底 8vp（PC 10vp）。
 class AppPanelFooter extends StatelessWidget {
-  const AppPanelFooter({
-    super.key,
-    required this.child,
-    this.stackedBorder = true,
-  });
+  const AppPanelFooter({super.key, required this.child});
 
   final Widget child;
-  final bool stackedBorder;
 
   @override
   Widget build(BuildContext context) {
-    final split = isWideEditorLayout(context);
-    final BoxDecoration? decoration;
-    final EdgeInsets padding;
-    if (split) {
-      decoration = const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFAFCFD), Color(0xFFEFF3F6)],
-        ),
-        border: Border(top: BorderSide(color: Color(0x1F2B6474))),
-      );
-      padding = editorPanelFooterPadding(context);
-    } else if (stackedBorder) {
-      decoration = const BoxDecoration(
-        color: AppTokens.pageBg,
-        border: Border(top: BorderSide(color: Color(0x1A2B6474))),
-      );
-      padding = editorStackFooterPadding;
-    } else {
-      decoration = null;
-      padding = const EdgeInsets.fromLTRB(16, 0, 16, 16);
-    }
-    return Container(
-      decoration: decoration,
-      padding: padding,
-      child: SafeArea(top: false, child: child),
-    );
+    final padding = isWideEditorLayout(context)
+        ? editorPanelFooterPadding(context)
+        : editorStackFooterPadding;
+    return Padding(padding: padding, child: child);
   }
 }
 
-/// 功能页页脚（设计稿 .panel-footer / .stack-footer）：pageBg 底 + 按钮行。
+/// 功能页页脚（设计稿 .panel-footer / .stack-footer）：重选 + 导出悬浮按钮。
 ///
 /// 编辑态为「重选（32% 描边）+ 导出（渐变）」；空态 [onReselect] 传 null、
 /// [onExport] 传 null 显示禁用导出（设计稿状态 A）。

@@ -39,40 +39,50 @@ class HomePage extends ConsumerWidget {
       ),
       body: AppScreen(
         padding: EdgeInsets.zero,
-        child: Padding(
-          padding: homePaddingOf(context),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final maxWidth = homeContentMaxWidth(context);
-              final width = maxWidth.isFinite
-                  ? math.min(constraints.maxWidth, maxWidth)
-                  : constraints.maxWidth;
-              return SingleChildScrollView(
-                key: const PageStorageKey<String>('home-scroll'),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Align(
-                    alignment: form == AppForm.pc
-                        ? Alignment.center
-                        : Alignment.topCenter,
-                    child: SizedBox(
-                      width: width,
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          EngineAnimation(),
-                          SizedBox(height: 16),
-                          _FeatureGrid(),
-                          _HomeSign(),
-                        ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxWidth = homeContentMaxWidth(context);
+            final width = maxWidth.isFinite
+                ? math.min(constraints.maxWidth, maxWidth)
+                : constraints.maxWidth;
+            // 横幅通栏贴顶贴边；下方内容按形态限宽并保留原左右/底部边距
+            final bannerHeight =
+                constraints.maxWidth / homeAnimationAspect(context);
+            return SingleChildScrollView(
+              key: const PageStorageKey<String>('home-scroll'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const EngineAnimation(),
+                  const SizedBox(height: 16),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(
+                        0,
+                        constraints.maxHeight - bannerHeight - 16,
+                      ),
+                    ),
+                    child: Align(
+                      alignment: form == AppForm.pc
+                          ? Alignment.center
+                          : Alignment.topCenter,
+                      child: SizedBox(
+                        width: width,
+                        child: Padding(
+                          padding: homePaddingOf(context),
+                          child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [_FeatureGrid(), _HomeSign()],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -145,6 +155,9 @@ class _FeatureGrid extends StatelessWidget {
       crossAxisSpacing: 12,
       mainAxisExtent: 86,
       childAspectRatio: 1,
+      // 置零默认内边距，否则 GridView 会把底部 MediaQuery 安全区算进高度，
+      // 导致标语与功能卡之间凭空多出一段间距
+      padding: EdgeInsets.zero,
       children: [
         for (var i = 0; i < _entries.length; i++)
           _FeatureCard(
@@ -459,7 +472,7 @@ class _HomeSignState extends State<_HomeSign>
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.only(top: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
